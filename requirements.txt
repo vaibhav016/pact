@@ -1,0 +1,26 @@
+# PACT / AGRPO / TraFL stack: exact versions of the environment that produced the paper's runs (Python 3.11.5, CUDA 12.x).
+# Install torch first for your CUDA (e.g. pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cu128),
+# then: pip install -r requirements.txt
+# The baselines use separate stacks: baselines/requirements-d1.txt and baselines/requirements-dtm.txt (docs/BASELINES.md).
+torch==2.9.1
+transformers==4.57.3
+peft==0.18.0
+trl==0.26.2
+accelerate==1.12.0
+datasets==4.4.2
+huggingface-hub==0.36.2
+hf-xet==1.6.0
+safetensors==0.8.0
+tokenizers==0.22.2
+math-verify==0.8.0
+latex2sympy2_extended==1.10.2
+antlr4-python3-runtime==4.11.0
+sympy==1.14.0
+numpy==2.2.6
+wandb==0.23.1
+setuptools==80.9.0
+pyyaml==6.0.3
+tqdm==4.70.0
+packaging==26.3
+# tests
+pytest==9.1.1

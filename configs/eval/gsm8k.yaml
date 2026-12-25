@@ -1,0 +1,22 @@
+# Evaluation, GSM8K-Platinum test (1209): greedy (T=0), low-confidence remasking, block 32; length/steps set on the command line (256/128 or 512/256).
+# Generated from the research config by mechanical packaging (comments stripped, dofb_* -> pact_* keys,
+# run_name/output_dir neutralised); tools/verify_against_source.py checks every other key/value is unchanged.
+model_name_or_path: GSAI-ML/LLaDA-8B-Instruct
+trust_remote_code: true
+dtype: bfloat16
+attn_implementation: sdpa
+load_in_4bit: false
+seed: 333
+bf16: true
+torch_compile: false
+dataset: gsm_test
+shuffle_dataset: false
+per_device_eval_batch_size: 8
+resume_from_checkpoint: false
+run_name: instruct-eval
+report_to: none
+max_completion_length: 256
+block_length: 32
+sampling_steps: 128
+unmasking: low_confidence
+temperature: 0.0

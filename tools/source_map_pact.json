@@ -1,0 +1,386 @@
+[
+ {
+  "release": "pact/agrpo_config.py",
+  "source": "agrpo/agrpo_config.py",
+  "mode": "code",
+  "rename": true,
+  "allow": []
+ },
+ {
+  "release": "pact/agrpo_trainer.py",
+  "source": "agrpo/agrpo_trainer.py",
+  "mode": "code",
+  "rename": true,
+  "allow": []
+ },
+ {
+  "release": "pact/ckpt_callbacks.py",
+  "source": "agrpo/ckpt_callbacks.py",
+  "mode": "code",
+  "rename": true,
+  "allow": []
+ },
+ {
+  "release": "pact/code_tasks.py",
+  "source": "agrpo/code_tasks.py",
+  "mode": "code",
+  "rename": true,
+  "allow": []
+ },
+ {
+  "release": "pact/data.py",
+  "source": "agrpo/data.py",
+  "mode": "code",
+  "rename": true,
+  "allow": []
+ },
+ {
+  "release": "pact/fast_paths.py",
+  "source": "agrpo/fast_paths.py",
+  "mode": "code",
+  "rename": true,
+  "allow": []
+ },
+ {
+  "release": "pact/generate.py",
+  "source": "agrpo/generate.py",
+  "mode": "code",
+  "rename": true,
+  "allow": []
+ },
+ {
+  "release": "pact/lfpo_config.py",
+  "source": "agrpo/lfpo_config.py",
+  "mode": "code",
+  "rename": true,
+  "allow": []
+ },
+ {
+  "release": "pact/lfpo_loss.py",
+  "source": "agrpo/lfpo_loss.py",
+  "mode": "code",
+  "rename": true,
+  "allow": []
+ },
+ {
+  "release": "pact/lfpo_trainer.py",
+  "source": "agrpo/lfpo_trainer.py",
+  "mode": "code",
+  "rename": true,
+  "allow": []
+ },
+ {
+  "release": "pact/trafl_config.py",
+  "source": "agrpo/trafl_config.py",
+  "mode": "code",
+  "rename": true,
+  "allow": []
+ },
+ {
+  "release": "pact/trafl_loss.py",
+  "source": "agrpo/trafl_loss.py",
+  "mode": "code",
+  "rename": true,
+  "allow": []
+ },
+ {
+  "release": "pact/trafl_trainer.py",
+  "source": "agrpo/trafl_trainer.py",
+  "mode": "code",
+  "rename": true,
+  "allow": []
+ },
+ {
+  "release": "pact/train.py",
+  "source": "agrpo/train.py",
+  "mode": "code",
+  "rename": true,
+  "allow": []
+ },
+ {
+  "release": "pact/rewards.py",
+  "source": "baselines/common/tasklayer_fir/agrpo/rewards.py",
+  "mode": "code",
+  "rename": true,
+  "allow": []
+ },
+ {
+  "release": "pact/pact_config.py",
+  "source": "agrpo/dofb_config.py",
+  "mode": "code",
+  "rename": true,
+  "allow": []
+ },
+ {
+  "release": "pact/pact_loss.py",
+  "source": "agrpo/dofb_loss.py",
+  "mode": "code",
+  "rename": true,
+  "allow": []
+ },
+ {
+  "release": "pact/pact_trainer.py",
+  "source": "agrpo/dofb_trainer.py",
+  "mode": "code",
+  "rename": true,
+  "allow": [
+   {
+    "id": "A3",
+    "remove": [],
+    "add": [
+     "if not os.path.isfile(f) and os.path.isfile(os.path.join(ckpt, \"dofb_head.pt\")):",
+     "f = os.path.join(ckpt, \"dofb_head.pt\")",
+     "if not os.path.isfile(f2) and os.path.isfile(os.path.join(ckpt, \"dofb_ordhead.pt\")):",
+     "f2 = os.path.join(ckpt, \"dofb_ordhead.pt\")"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "pact/train_pact.py",
+  "source": "agrpo/train_dofb.py",
+  "mode": "code",
+  "rename": true,
+  "allow": [
+   {
+    "id": "A2",
+    "remove": [],
+    "add": [
+     "import sys",
+     "from legacy_keys import translate_argv",
+     "sys.argv = translate_argv(sys.argv)"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "pact/train_trafl.py",
+  "source": "agrpo/train_trafl.py",
+  "mode": "code",
+  "rename": true,
+  "allow": [
+   {
+    "id": "A2",
+    "remove": [],
+    "add": [
+     "import sys",
+     "from legacy_keys import translate_argv",
+     "sys.argv = translate_argv(sys.argv)"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "pact/eval.py",
+  "source": "agrpo/eval.py",
+  "mode": "code",
+  "rename": true,
+  "allow": [
+   {
+    "id": "A2",
+    "remove": [],
+    "add": [
+     "import sys",
+     "from legacy_keys import translate_argv",
+     "sys.argv = translate_argv(sys.argv)"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "pact/utils.py",
+  "source": "agrpo/utils.py",
+  "mode": "code",
+  "rename": true,
+  "allow": [
+   {
+    "id": "A1",
+    "remove": [
+     "import data_lfpo",
+     "from rewards_lfpo import base_format_reward, base_correctness_reward",
+     "from rewards_lfpo import math_base_format_reward, math_base_correctness_reward",
+     "if agrpo_config.dataset.endswith(\"_base5shot\"):",
+     "return [base_format_reward, base_correctness_reward]",
+     "if agrpo_config.dataset.endswith(\"_base4shot\"):",
+     "return [math_base_format_reward, math_base_correctness_reward]"
+    ],
+    "add": []
+   }
+  ]
+ },
+ {
+  "release": "pact/countdown_cd3_test.jsonl",
+  "source": "agrpo/countdown_cd3_test.jsonl",
+  "mode": "bytes"
+ },
+ {
+  "release": "pact/test_sudoku_split_new.csv",
+  "source": "agrpo/test_sudoku_split_new.csv",
+  "mode": "bytes"
+ },
+ {
+  "release": "pact/LICENSE_AGRPO",
+  "source": "agrpo/LICENSE",
+  "mode": "bytes"
+ },
+ {
+  "release": "pact/legacy_keys.py",
+  "source": "(new: research-era key translation, A2)",
+  "mode": "launch"
+ },
+ {
+  "release": "configs/pact/gsm8k.yaml",
+  "source": "agrpo/train9_dofb-gsm256-lr2e5.yaml",
+  "mode": "yaml",
+  "rename": true,
+  "allow_keys": {
+   "output_dir": "A-CFG",
+   "run_name": "A-CFG"
+  }
+ },
+ {
+  "release": "configs/pact/countdown.yaml",
+  "source": "agrpo/train9_dofb-cd256-lr5e6.yaml",
+  "mode": "yaml",
+  "rename": true,
+  "allow_keys": {
+   "output_dir": "A-CFG",
+   "run_name": "A-CFG"
+  }
+ },
+ {
+  "release": "configs/pact/sudoku.yaml",
+  "source": "baselines/common/tasklayer_fir/agrpo/train9_dofb-sd256-recipe.yaml",
+  "mode": "yaml",
+  "rename": true,
+  "allow_keys": {
+   "output_dir": "A-CFG",
+   "run_name": "A-CFG"
+  }
+ },
+ {
+  "release": "configs/pact/math.yaml",
+  "source": "baselines/common/tasklayer_fir/agrpo/train9_dofb-math256-recipe.yaml",
+  "mode": "yaml",
+  "rename": true,
+  "allow_keys": {
+   "output_dir": "A-CFG",
+   "run_name": "A-CFG"
+  }
+ },
+ {
+  "release": "configs/agrpo/gsm8k.yaml",
+  "source": "agrpo/train9_agrpo_instruct_gsm8k_16gpu.yaml",
+  "mode": "yaml",
+  "rename": true,
+  "allow_keys": {
+   "output_dir": "A-CFG",
+   "run_name": "A-CFG"
+  }
+ },
+ {
+  "release": "configs/agrpo/math.yaml",
+  "source": "agrpo/train9_agrpo_math_16gpu.yaml",
+  "mode": "yaml",
+  "rename": true,
+  "allow_keys": {
+   "output_dir": "A-CFG",
+   "run_name": "A-CFG"
+  }
+ },
+ {
+  "release": "configs/agrpo/countdown.yaml",
+  "source": "agrpo/train9_agrpo_countdown_16gpu.yaml",
+  "mode": "yaml",
+  "rename": true,
+  "allow_keys": {
+   "output_dir": "A-CFG",
+   "run_name": "A-CFG"
+  }
+ },
+ {
+  "release": "configs/agrpo/sudoku.yaml",
+  "source": "agrpo/train9_agrpo_sudoku_16gpu.yaml",
+  "mode": "yaml",
+  "rename": true,
+  "allow_keys": {
+   "output_dir": "A-CFG",
+   "run_name": "A-CFG"
+  }
+ },
+ {
+  "release": "configs/trafl/gsm8k.yaml",
+  "source": "agrpo/train9_trafl-gsm256-b1.yaml",
+  "mode": "yaml",
+  "rename": true,
+  "allow_keys": {
+   "output_dir": "A-CFG",
+   "run_name": "A-CFG"
+  }
+ },
+ {
+  "release": "configs/trafl/math.yaml",
+  "source": "agrpo/train9_trafl-math256-b1.yaml",
+  "mode": "yaml",
+  "rename": true,
+  "allow_keys": {
+   "output_dir": "A-CFG",
+   "run_name": "A-CFG"
+  }
+ },
+ {
+  "release": "configs/trafl/countdown.yaml",
+  "source": "agrpo/train9_trafl-cd256-b1.yaml",
+  "mode": "yaml",
+  "rename": true,
+  "allow_keys": {
+   "output_dir": "A-CFG",
+   "run_name": "A-CFG"
+  }
+ },
+ {
+  "release": "configs/trafl/sudoku.yaml",
+  "source": "agrpo/train9_trafl-sd256-b1.yaml",
+  "mode": "yaml",
+  "rename": true,
+  "allow_keys": {
+   "output_dir": "A-CFG",
+   "run_name": "A-CFG"
+  }
+ },
+ {
+  "release": "configs/eval/gsm8k.yaml",
+  "source": "agrpo/eval_instruct_gsm8k.yaml",
+  "mode": "yaml",
+  "rename": true,
+  "allow_keys": {}
+ },
+ {
+  "release": "configs/eval/math500.yaml",
+  "source": "agrpo/eval_instruct_math500.yaml",
+  "mode": "yaml",
+  "rename": true,
+  "allow_keys": {}
+ },
+ {
+  "release": "configs/eval/countdown.yaml",
+  "source": "agrpo/eval_instruct_countdown.yaml",
+  "mode": "yaml",
+  "rename": true,
+  "allow_keys": {}
+ },
+ {
+  "release": "configs/eval/sudoku.yaml",
+  "source": "agrpo/eval_instruct_sudoku.yaml",
+  "mode": "yaml",
+  "rename": true,
+  "allow_keys": {}
+ },
+ {
+  "release": "configs/accelerate/ddp.yaml",
+  "source": "agrpo/accelerate_ddp8.yaml",
+  "mode": "yaml",
+  "rename": true,
+  "allow_keys": {}
+ }
+]

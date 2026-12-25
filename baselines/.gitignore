@@ -1,0 +1,4 @@
+# recreated by tools/fetch_upstream.sh (pinned commits in <method>/UPSTREAM.json)
+*/upstream/
+*/tests/outputs/
+__pycache__/

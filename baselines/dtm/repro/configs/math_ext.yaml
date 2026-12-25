@@ -1,0 +1,90 @@
+# [BASELINE-REPRO] DECLARED EXTENSION (user decision 2026-09-13): DTM's official code ships only countdown.yaml and
+# sudoku.yaml. This MATH config takes every value the paper prints for MATH500 (arXiv 2604.18739v3 App. D.2, p.23:
+# "For MATH500, we trained with a per-gpu buffer of 60 distinct prompts with 8 completions per prompt, and refresh a
+# quarter every 50 steps. We use an annealing step size h = 1, performing 400 gradient update steps per h phase with
+# per-gpu batch size 72. We use a learning rate of 1e-5, with gradient clip at 1.0"; §4.3 p.8: sampling temperature 1.0,
+# h = 1 for GSM8K and MATH500; App. D.1 p.21: reward = correctness +1/-1 + format up to 0.375) and takes every value the
+# paper does NOT print from the official countdown.yaml (marked [from countdown.yaml]), exactly as gsm8k_ext.yaml does.
+# Values marked [OPEN] are listed in dtm/STATUS.md with a proposed value.
+#----------------- c-DTM -----------------
+tm:
+  h: 1.0                        # App. D.2 / §4.3
+  a_end: 100.0                  # [from countdown.yaml] (the run stops at max_steps_cap first: D-BUDGET)
+  steps_per_h: 400              # App. D.2
+  control_variate: 1.0          # [from countdown.yaml] (c-DTM, c=1, §4)
+
+  # Replay buffer
+  num_buffer_prompts: 60        # App. D.2
+  num_buffer_refresh: 15        # App. D.2 ("a quarter" of 60)
+  buffer_refresh_steps: 50      # App. D.2
+  buffer_chunk_size: 30         # [from countdown.yaml] generation chunk (memory knob, not algorithmic)
+  num_batch_prompts: 6          # [OPEN] memory split of App. D.2's per-gpu batch 72 = 6 x grad_accum 12: 6 x 1013 = 6,078
+                                #   tokens per micro-step, below GSM8K's 12 x 570 = 6,840 that ran; the probe confirms (else 4 x 18)
+  num_completions_per_prompt: 8 # App. D.2
+
+  grad_accum_steps: 12          # [OPEN] 6 x 12 = 72 = App. D.2 per-gpu batch
+
+  # SAR-aligned interpolant + active-block-norm weighting (Appendix C)
+  use_sar_active_block_norm: true   # [from countdown.yaml]
+
+  # EMA of student adapter (refreshed per h-phase)
+  use_ema: true                 # [from countdown.yaml]
+  ema_decay: 0.95               # [from countdown.yaml]
+
+#----------------- Optimizer -----------------
+adam_beta1: 0.9
+adam_beta2: 0.99
+adam_epsilon: 1.0e-8
+weight_decay: 0.1
+
+max_grad_norm: 1.0              # App. D.2
+learning_rate: 1e-5             # App. D.2
+lr_min: 5e-6                    # [from countdown.yaml ratio lr_min/lr = 2e-6/4e-6 = 0.5] [OPEN]
+lr_scheduler_type: linear       # [from countdown.yaml]
+lr_warmup_ratio: 0.05           # [from countdown.yaml]
+lr_decay_ratio: 0.1             # [from countdown.yaml]
+
+#----------------- Diffusion sampling -----------------
+block_length: 32
+cfg_scale: 0.0
+diffusion_steps: 128
+max_completion_length: 256
+max_prompt_length: 757          # [BASELINE-REPRO] = longest prompt of math_dtm768 (D1b-MATH768: PACT's MATH rows minus the
+                                #   39 prompts > 768 tokens, user 2026-10-09); no truncation. Every prompt is left-padded to
+                                #   it (DTM quirk, no attention mask): mean prompt 165, mean pad 592
+remasking_strategy: low_confidence
+sampling_temperature: 1.0       # §4.3
+
+#----------------- Model -----------------
+use_peft: true
+torch_dtype: bfloat16
+load_in_4bit: false             # [BASELINE-REPRO] informational only (4-bit is hard-coded in train.py and removed there)
+base_model_path: ${oc.env:LLADA_MODEL_PATH,/path/to/LLaDA-8B-Instruct}   # unused: train.py loads the pinned snapshot
+lora_r: 128
+lora_alpha: 64
+lora_dropout: 0.05
+peft_task_type: CAUSAL_LM
+
+#----------------- Logging / checkpointing -----------------
+checkpoint_dir: ${oc.env:DTM_CHECKPOINT_DIR,runs/checkpoints/math}
+ckpt_freq: 100
+metrics_log_every: 1
+resume_path:  # leave empty to train from scratch
+
+# [BASELINE-REPRO] same wandb logger block as the official configs (entity removed; runs offline via WANDB_MODE=offline)
+wandb:
+  entity: null
+  project: pact-baselines-dtm
+  name: dtm_math
+max_steps_cap: -1               # [BASELINE-REPRO] official -1; set by the smoke launcher
+export_adapter_dir:             # [BASELINE-REPRO] set by the launcher
+
+#----------------- Task -----------------
+dataset: math
+train_rows: math_dtm768         # [BASELINE-REPRO] D1b-MATH768: $BASELINE_DATA_DIR/math_dtm768_train.jsonl (7,457 rows, sha256 cdda1a4d...)
+max_rwd: 1.375                  # DTM MATH max (App. D.1: +1 correct, format 0.375) = rescaled PACT max (4 x 0.34375)
+few_shot: 0
+seed: 333                       # [BASELINE-REPRO] user decision (official configs: 42)
+nodes: 2                        # [BASELINE-REPRO] research runs: 2 nodes x 4 H100 = 8 GPUs (official: 4 nodes x 2); run_baseline.sh overrides nodes/devices
+devices: 4
+world_size: 8                   # official

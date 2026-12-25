@@ -1,0 +1,22 @@
+# Evaluation, Sudoku 4x4 test split (test_sudoku_split_new.csv), 3-shot prompt: same protocol.
+# Generated from the research config by mechanical packaging (comments stripped, dofb_* -> pact_* keys,
+# run_name/output_dir neutralised); tools/verify_against_source.py checks every other key/value is unchanged.
+model_name_or_path: GSAI-ML/LLaDA-8B-Instruct
+trust_remote_code: true
+dtype: bfloat16
+attn_implementation: sdpa
+load_in_4bit: false
+seed: 333
+bf16: true
+torch_compile: false
+dataset: sudoku_test
+shuffle_dataset: false
+per_device_eval_batch_size: 8
+resume_from_checkpoint: false
+run_name: instruct-eval
+report_to: none
+max_completion_length: 256
+block_length: 32
+sampling_steps: 128
+unmasking: low_confidence
+temperature: 0.0

@@ -1,0 +1,196 @@
+diff -ruN '--exclude=TREE.sha256' '--exclude=UPSTREAM.json' '--exclude=__pycache__' upstream/spg/diffu_grpo_train.py repro/spg/diffu_grpo_train.py
+--- upstream/spg/diffu_grpo_train.py	2025-10-28 20:44:42.000000000 -0400
++++ repro/spg/diffu_grpo_train.py	2026-09-14 11:38:04.295143747 -0400
+@@ -3,6 +3,8 @@
+ # This source code is licensed under the MIT license found in the
+ # LICENSE file in the root directory of this source tree.
+ 
++import os
++import sys
+ import torch
+ import wandb
+ from transformers import AutoTokenizer, AutoModel, BitsAndBytesConfig
+@@ -34,69 +36,55 @@
+     get_math_questions,
+ )
+ 
++# [BASELINE-REPRO] PACT task layer, PACT model loading, runtime guards (baselines/common). Deviations: ../../DEVIATIONS.md
++sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "common")))
++import tasklayer  # noqa: E402
++import model_load  # noqa: E402
++from callbacks_hf import ParamSyncGuard, RoundGuard, RoundAlignedDeadline, SamplerEpochReplay  # noqa: E402
++
++PREPARED_TASKS = ("gsm8k", "math", "countdown", "sudoku")  # [BASELINE-REPRO] tasks whose PACT rows/rewards are wired and audited
++# [BASELINE-REPRO] official --dataset value -> PACT task (SPG names its solution-split Sudoku "sudoku_new")
++TASK_OF = {"gsm8k": "gsm8k", "math": "math", "countdown": "countdown", "sudoku": "sudoku", "sudoku_new": "sudoku"}
++
++
+ def main(grpo_config, model_config):
+ 
+     # Set seed for reproducibility
+     set_random_seed(grpo_config.seed)
+ 
+-    # Load dataset based on configuration
+-    if grpo_config.dataset == "gsm8k":
+-        dataset = get_gsm8k_questions("train")
+-        reward_functions = [
+-            xmlcount_reward_func,
+-            soft_format_reward_func,
+-            strict_format_reward_func,
+-            int_reward_func,
+-            correctness_reward_func,
+-        ]
+-    elif grpo_config.dataset == "countdown":
+-        dataset = get_countdown_questions("train")
+-        reward_functions = [countdown_reward_func]
+-    # elif grpo_config.dataset == "sudoku":
+-    #     dataset = get_sudoku_questions()
+-    #     reward_functions = [sudoku_reward_func]
+-    elif grpo_config.dataset == "sudoku_new":
+-        dataset = get_sudoku_questions_new(few_shot=grpo_config.few_shot)
+-        reward_functions = [sudoku_reward_func]
+-    elif grpo_config.dataset == "math":
+-        dataset = get_math_questions("train")
+-        reward_functions = [
+-            correctness_reward_func_math,
+-            boxed_and_answer_tags_format_reward,
+-        ]
+-
+-    # Shuffle dataset with fixed seed for reproducibility
+-    dataset = dataset.shuffle(seed=grpo_config.seed)
+-
+-    # Split dataset if needed
+-    if grpo_config.dataset in ["countdown", "sudoku", "sudoku_new"]:
+-        train_set = dataset.select(range(0, len(dataset) - 500))  # Leave last 500 for evaluation
+-    else:
+-        train_set = dataset
++    # [BASELINE-REPRO] D1-TASKLAYER: the official dataset/reward selection, shuffle(seed) and "last 500" split are replaced
++    # by PACT's rows (already in PACT's seed-333 order) and PACT's reward components x official-max factor.
++    task = TASK_OF.get(grpo_config.dataset)
++    if task not in PREPARED_TASKS:
++        raise NotImplementedError(f"[BASELINE-REPRO] dataset {grpo_config.dataset!r} not prepared yet: {PREPARED_TASKS}")
++    train_set, data_meta = tasklayer.load_train_rows(task)
++    reward_functions, reward_factor = tasklayer.reward_functions(task, "d1")
++    if int(os.environ.get("RANK", "0")) == 0:
++        print(f"[BASELINE-REPRO] PACT rows: {data_meta['num_rows']} (jsonl sha256 {data_meta['jsonl_sha256']}); "
++              f"rewards: {tasklayer.describe(task, 'd1')}", flush=True)
+ 
+     # Set up device
+     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+ 
+-    # 4 bit quantization configuration
+-    bnb_config = BitsAndBytesConfig(
+-        load_in_4bit=True,
+-        bnb_4bit_use_double_quant=True,
+-        bnb_4bit_quant_type="nf4",
+-        bnb_4bit_compute_dtype=torch.bfloat16,
+-    )
+-
+-    # Load model and tokenizer
+-    model = AutoModel.from_pretrained(
+-        grpo_config.model_path,
+-        trust_remote_code=True,
+-        torch_dtype=torch.bfloat16,
+-        quantization_config=bnb_config,
+-    ).to(device)
++    # [BASELINE-REPRO] D2-BF16: official 4-bit NF4 BitsAndBytesConfig removed; the pinned LLaDA-8B-Instruct snapshot is loaded
++    # exactly as PACT loads it (bf16, no quantization), then moved to the device as in the official script.
++    model, snapshot = model_load.load_llada_bf16()
++    model = model.to(device)
+ 
+-    tokenizer = AutoTokenizer.from_pretrained(grpo_config.model_path, trust_remote_code=True)
++    tokenizer = AutoTokenizer.from_pretrained(snapshot, trust_remote_code=True)
+     tokenizer.pad_token = tokenizer.eos_token
+     model.config.use_cache = False
+ 
++    # [BASELINE-REPRO] D9-ACTCKPT (user 2026-09-14: only where a memory test shows the official batch does not fit in bf16):
++    # LLaDA's own activation checkpointing, exactly as PACT enables it (agrpo/train.py: model.model.set_activation_checkpointing).
++    # Recomputes activations in backward; same arithmetic, lower memory, slower. Off unless BASELINE_ACT_CKPT is set.
++    if os.environ.get("BASELINE_ACT_CKPT"):
++        if os.environ["BASELINE_ACT_CKPT"] != "whole_layer":  # LLaDA compares enum values: a typo would silently mean off
++            raise ValueError(f"BASELINE_ACT_CKPT must be 'whole_layer', got {os.environ['BASELINE_ACT_CKPT']!r}")
++        model.model.set_activation_checkpointing(os.environ["BASELINE_ACT_CKPT"])
++        if int(os.environ.get("RANK", "0")) == 0:
++            print(f"[BASELINE-REPRO] activation checkpointing: {os.environ['BASELINE_ACT_CKPT']}", flush=True)
++
+     # Configure LoRA for parameter-efficient fine-tuning
+     peft_config = LoraConfig(
+         r=model_config.lora_r,
+@@ -105,6 +93,10 @@
+         task_type="CAUSAL_LM",
+         lora_dropout=model_config.lora_dropout,
+     )
++    # [BASELINE-REPRO] D3-GUARDS: logging/assertion callbacks (no effect on the update); D4: round-aligned deadline save and
++    # the sampler's per-epoch permutation replay across resumes (infra, see callbacks_hf.py).
++    callbacks = [ParamSyncGuard(), RoundGuard(mu=grpo_config.num_iterations),
++                 RoundAlignedDeadline(mu=grpo_config.num_iterations), SamplerEpochReplay()]
+     if grpo_config.trainer == "diffu_grpo":
+         # Initialize and run trainer
+         trainer = DiffuGRPOTrainer(
+@@ -113,6 +105,7 @@
+             peft_config=peft_config,
+             reward_funcs=reward_functions,
+             train_dataset=train_set,
++            callbacks=callbacks,
+         )
+     elif grpo_config.trainer == "spg":
+         trainer = SPGTrainer(
+@@ -121,11 +114,13 @@
+             peft_config=peft_config,
+             reward_funcs=reward_functions,
+             train_dataset=train_set,
++            callbacks=callbacks,
+         )
+     else:
+         raise ValueError(f"Invalid trainer: {grpo_config.trainer}")
+ 
+-    trainer.train()
++    # [BASELINE-REPRO] D4-RESUME: ≤2 h Slurm chunks resume from the newest round-aligned checkpoint (set by the launcher).
++    trainer.train(resume_from_checkpoint=os.environ.get("BASELINE_RESUME_FROM") or None)
+ 
+ 
+ if __name__ == "__main__":
+diff -ruN '--exclude=TREE.sha256' '--exclude=UPSTREAM.json' '--exclude=__pycache__' upstream/spg/spg_trainer.py repro/spg/spg_trainer.py
+--- upstream/spg/spg_trainer.py	2025-10-28 20:44:42.000000000 -0400
++++ repro/spg/spg_trainer.py	2026-10-11 00:46:27.558162561 -0400
+@@ -533,19 +533,32 @@
+         if self.args.logp_estimation == 'eubo' or self.args.logp_estimation == 'mix':
+             empirical_t = (completion_mask_expanded * perturb_mask_expanded).sum(dim=3) / completion_mask_expanded.sum(dim=3)
+             empirical_t_expanded = empirical_t.unsqueeze(3).expand(-1, -1, -1, completion_mask_expanded.size(-1))
+-            per_token_avg_ps = per_token_probs.pow(self.args.eubo_beta) * perturb_mask_expanded * completion_mask_expanded / empirical_t_expanded.clamp(min=1e-8)
+-            per_token_avg_ps = per_token_avg_ps.mean(dim=2) # [num_iterations, batch_size, logits_to_keep]
+-            # set all zero values to 1
+-            per_token_avg_ps_dezero = per_token_avg_ps.clone()
+-            per_token_avg_ps_dezero[per_token_avg_ps_dezero == 0] = 1
+-            loss_mask = (per_token_avg_ps > 0).bool()
++            # [BASELINE-REPRO D10-EUBO-LOGSPACE] upstream computes log(mean_t(p^beta * m / t)) as the log of an fp32 product;
++            # when that product is subnormal the forward is finite but the backward of log overflows (1/x = inf) and the
++            # step's gradient becomes NaN. The same quantity is computed here in log space. Upstream's product is kept,
++            # without gradient, only for its zero / non-zero decisions (dezero and loss_mask), so tokens are kept or
++            # dropped exactly as upstream does.
++            with torch.no_grad():
++                per_token_terms = per_token_probs.pow(self.args.eubo_beta) * perturb_mask_expanded * completion_mask_expanded / empirical_t_expanded.clamp(min=1e-8)
++                loss_mask = (per_token_terms.mean(dim=2) > 0).bool() # [num_iterations, batch_size, logits_to_keep]
++                term_on = per_token_terms > 0
++            # log p of the same bf16-rounded probability; where p < fp32 tiny (d log p / dp would overflow) the value is the
++            # same and the gradient is taken through the log-softmax (per_token_logps), which is its analytic value
++            tiny = torch.finfo(torch.float32).tiny
++            p_safe = torch.where(term_on, per_token_probs, torch.ones_like(per_token_probs))
++            log_p = torch.where(p_safe >= tiny, p_safe.clamp(min=tiny).log(), p_safe.detach().log() + per_token_logps - per_token_logps.detach())
++            log_terms = torch.where(term_on, self.args.eubo_beta * log_p - empirical_t_expanded.clamp(min=1e-8).log(), torch.full_like(log_p, float("-inf")))
++            log_terms = torch.where(term_on.any(dim=2, keepdim=True), log_terms, torch.zeros_like(log_terms))
++            log_avg_ps = torch.logsumexp(log_terms, dim=2) - np.log(self.args.num_t)
++            # dezero: upstream sets zero means to 1, i.e. log 0
++            per_token_avg_ps_dezero_log = torch.where(loss_mask, log_avg_ps, torch.zeros_like(log_avg_ps))
+         
+         reward_mask_expanded = reward_mask.unsqueeze(0).expand(num_iterations, -1)
+         per_seq_logps_positive = per_seq_logps.mean(dim=2) # [num_iterations, batch_size]
+         if self.args.logp_estimation == 'eubo':
+-            per_seq_logps_negative = (per_token_avg_ps_dezero.log() * loss_mask).sum(dim=2) / loss_mask.sum(dim=2).clamp(min=1e-8) / self.args.eubo_beta
++            per_seq_logps_negative = (per_token_avg_ps_dezero_log * loss_mask).sum(dim=2) / loss_mask.sum(dim=2).clamp(min=1e-8) / self.args.eubo_beta
+         elif self.args.logp_estimation == 'mix':
+-            per_seq_logps_negative = self.args.mix_weight * (per_token_avg_ps_dezero.log() * loss_mask).sum(dim=2) / loss_mask.sum(dim=2).clamp(min=1e-8) / self.args.eubo_beta + (1-self.args.mix_weight) * per_seq_logps.mean(dim=2)
++            per_seq_logps_negative = self.args.mix_weight * (per_token_avg_ps_dezero_log * loss_mask).sum(dim=2) / loss_mask.sum(dim=2).clamp(min=1e-8) / self.args.eubo_beta + (1-self.args.mix_weight) * per_seq_logps.mean(dim=2)
+         elif self.args.logp_estimation == 'elbo':
+             per_seq_logps_negative = per_seq_logps.mean(dim=2)
+         elif self.args.logp_estimation == 'zero':

@@ -1,0 +1,85 @@
+# [BASELINE-REPRO] DECLARED EXTENSION (user decision 2026-09-13): DTM's official code ships only countdown.yaml and
+# sudoku.yaml. This GSM8K config takes every value the paper prints for GSM8K (arXiv 2604.18739v3 App. D.2, p.23:
+# "per-gpu buffer of 80 distinct prompts with 6 completions per prompt, and refresh a quarter every 50 steps ...
+# annealing step size h = 1, performing 800 gradient update steps per h phase with per-gpu batch size 96 ...
+# learning rate of 5e-5, with gradient clip at 2.0"; §4.3: sampling temperature 1.0 except Sudoku) and takes every
+# value the paper does NOT print from the official countdown.yaml (same model/sampler family; marked [from countdown.yaml]).
+# Values marked [OPEN] are listed in dtm/STATUS.md with a proposed value.
+#----------------- c-DTM -----------------
+tm:
+  h: 1.0                        # App. D.2 / §4.3
+  a_end: 100.0                  # [from countdown.yaml] (the run stops at max_steps_cap first: D-BUDGET)
+  steps_per_h: 800              # App. D.2
+  control_variate: 1.0          # [from countdown.yaml] (c-DTM, c=1, §4)
+
+  # Replay buffer
+  num_buffer_prompts: 80        # App. D.2
+  num_buffer_refresh: 20        # App. D.2 ("a quarter" of 80)
+  buffer_refresh_steps: 50      # App. D.2
+  buffer_chunk_size: 30         # [from countdown.yaml] generation chunk (memory knob, not algorithmic)
+  num_batch_prompts: 12         # [from countdown.yaml] 12 x grad_accum 8 = 96 = App. D.2 per-gpu batch
+  num_completions_per_prompt: 6 # App. D.2
+
+  grad_accum_steps: 8           # [from countdown.yaml]
+
+  # SAR-aligned interpolant + active-block-norm weighting (Appendix C)
+  use_sar_active_block_norm: true   # [from countdown.yaml]
+
+  # EMA of student adapter (refreshed per h-phase)
+  use_ema: true                 # [from countdown.yaml]
+  ema_decay: 0.95               # [from countdown.yaml]
+
+#----------------- Optimizer -----------------
+adam_beta1: 0.9
+adam_beta2: 0.99
+adam_epsilon: 1.0e-8
+weight_decay: 0.1
+
+max_grad_norm: 2.0              # App. D.2
+learning_rate: 5e-5             # App. D.2
+lr_min: 2.5e-5                  # [from countdown.yaml ratio lr_min/lr = 2e-6/4e-6 = 0.5] [OPEN]
+lr_scheduler_type: linear       # [from countdown.yaml]
+lr_warmup_ratio: 0.05           # [from countdown.yaml]
+lr_decay_ratio: 0.1             # [from countdown.yaml]
+
+#----------------- Diffusion sampling -----------------
+block_length: 32
+cfg_scale: 0.0
+diffusion_steps: 128
+max_completion_length: 256
+max_prompt_length: 314          # [BASELINE-REPRO] = longest PACT GSM8K training prompt (chat template); no truncation
+remasking_strategy: low_confidence
+sampling_temperature: 1.0       # §4.3
+
+#----------------- Model -----------------
+use_peft: true
+torch_dtype: bfloat16
+load_in_4bit: false             # [BASELINE-REPRO] informational only (4-bit is hard-coded in train.py and removed there)
+base_model_path: ${oc.env:LLADA_MODEL_PATH,/path/to/LLaDA-8B-Instruct}   # unused: train.py loads the pinned snapshot
+lora_r: 128
+lora_alpha: 64
+lora_dropout: 0.05
+peft_task_type: CAUSAL_LM
+
+#----------------- Logging / checkpointing -----------------
+checkpoint_dir: ${oc.env:DTM_CHECKPOINT_DIR,runs/checkpoints/gsm8k}
+ckpt_freq: 100
+metrics_log_every: 1
+resume_path:  # leave empty to train from scratch
+
+# [BASELINE-REPRO] same wandb logger block as the official configs (entity removed; runs offline via WANDB_MODE=offline)
+wandb:
+  entity: null
+  project: pact-baselines-dtm
+  name: dtm_gsm8k
+max_steps_cap: -1               # [BASELINE-REPRO] official -1; set by the smoke launcher
+export_adapter_dir:             # [BASELINE-REPRO] set by the launcher
+
+#----------------- Task -----------------
+dataset: gsm8k
+max_rwd: 2.5                    # DTM GSM8K max (App. D.1: +2 correct, 4 x 0.125 XML) = rescaled PACT max (4 x 0.625)
+few_shot: 0
+seed: 333                       # [BASELINE-REPRO] user decision (official configs: 42)
+nodes: 2                        # [BASELINE-REPRO] research runs: 2 nodes x 4 H100 = 8 GPUs (official: 4 nodes x 2); run_baseline.sh overrides nodes/devices
+devices: 4
+world_size: 8                   # official

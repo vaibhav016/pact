@@ -1,0 +1,4362 @@
+[
+ {
+  "release": "baselines/.gitignore",
+  "source": "(new file)",
+  "rename": false,
+  "mode": "launch"
+ },
+ {
+  "release": "baselines/common/callbacks_hf.py",
+  "source": "baselines/common/callbacks_hf.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/common/ckpt_to_peft_dtm.py",
+  "source": "baselines/common/ckpt_to_peft_dtm.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/common/materialize_data.py",
+  "source": "baselines/common/materialize_data.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [
+     "RELEASE_ROOT = os . path . normpath ( os . path . join ( HERE , \"..\" , \"..\" ) )",
+     "ap . add_argument ( \"--out\" , default = os . environ . get ( \"BASELINE_DATA_DIR\" , os . path . join ( RELEASE_ROOT , \"data\" , \"baseline_data\" ) ) )"
+    ],
+    "remove_sha256": [
+     "sha256:0516172e4fb6182273a7c39053039074622944f8d26cb5e99a57506cbdab68fc"
+    ]
+   },
+   {
+    "id": "B2",
+    "remove": [
+     "TASKLAYER = os . path . join ( HERE , \"tasklayer_fir\" , \"agrpo\" )",
+     "TASKS = { \"gsm8k\" : ( \"gsm_train\" , \"train9_dofb-gsm256-lr2e5.yaml\" ) , \"math\" : ( \"math_train\" , \"train9_dofb-math256-recipe.yaml\" ) , \"countdown\" : ( \"countdown_train\" , \"train9_dofb-cd256-lr5e6.yaml\" ) , \"sudoku\" : ( \"sudoku_train\" , \"train9_dofb-sd256-recipe.yaml\" ) , }",
+     "cfg_path = os . path . join ( TASKLAYER , pact_cfg )"
+    ],
+    "add": [
+     "TASKLAYER = os . path . join ( HERE , \"..\" , \"..\" , \"pact\" )",
+     "PACT_CONFIGS = os . path . join ( RELEASE_ROOT , \"configs\" , \"pact\" )",
+     "TASKS = { \"gsm8k\" : ( \"gsm_train\" , \"gsm8k.yaml\" ) , \"math\" : ( \"math_train\" , \"math.yaml\" ) , \"countdown\" : ( \"countdown_train\" , \"countdown.yaml\" ) , \"sudoku\" : ( \"sudoku_train\" , \"sudoku.yaml\" ) , }",
+     "cfg_path = os . path . join ( PACT_CONFIGS , pact_cfg )"
+    ]
+   },
+   {
+    "id": "B3",
+    "remove": [
+     "snap = snapshot_download ( \"GSAI-ML/LLaDA-8B-Instruct\" , local_files_only = True )"
+    ],
+    "add": [
+     "snap = snapshot_download ( \"GSAI-ML/LLaDA-8B-Instruct\" , revision = \"08b83a6feb34df1a6011b80c3c00c7563e963b07\" , local_files_only = True )"
+    ]
+   },
+   {
+    "id": "B4",
+    "remove": [],
+    "add": [
+     "\"\"\"Materialize PACT's training rows for the baseline trainers (run in the PACT environment, requirements.txt). Uses the released PACT task layer (<release root>/pact) and reproduces exactly what pact/utils.get_dataset() hands to PACT's trainer for the PACT run of that task: DATASETS[dataset]() -> (no prompt-length filter: PACT configs do not set filter_max_prompt_length) -> .shuffle(seed=333) (shuffle_dataset: true, seed: 333 in configs/pact/<task>.yaml) Writes $OUT/<task>_train.jsonl (one JSON row per example, all columns, PACT order), $OUT/<task>_train.meta.json (row count, sha256 of the JSONL, source-file hashes, chat-template prompt token stats). python baselines/common/materialize_data.py --task gsm8k # output: $BASELINE_DATA_DIR (default <release>/data/baseline_data) The expected jsonl_sha256 of every task (the rows the paper's baseline runs trained on) is in EXPECTED_JSONL_SHA256 below; a mismatch is reported (it means a dataset on the Hub changed). \"\"\""
+    ],
+    "remove_sha256": [
+     "sha256:db2e438eb88f812ef6c1b4491200744dc21b0b6d05128ec7aafbfe8621e1b543"
+    ]
+   },
+   {
+    "id": "B6",
+    "remove": [
+     "meta = { \"task\" : args . task , \"pact_dataset_alias\" : alias , \"pact_config\" : pact_cfg , \"seed\" : seed , \"shuffle_dataset\" : shuffle , \"filter_max_prompt_length\" : None , \"num_rows\" : len ( lens ) , \"columns\" : ds . column_names , \"jsonl_sha256\" : sha256_file ( jpath ) , \"llada_snapshot\" : os . path . basename ( snap ) , \"prompt_tokens_chat_template\" : { \"max\" : max ( lens ) , \"min\" : min ( lens ) , \"mean\" : sum ( lens ) / len ( lens ) } , \"source_sha256\" : { n : sha256_file ( os . path . join ( TASKLAYER , n ) ) for n in ( \"data.py\" , \"utils.py\" , \"rewards.py\" , pact_cfg ) } , }"
+    ],
+    "add": [
+     "EXPECTED_JSONL_SHA256 = { \"gsm8k\" : \"14189c911da0455db33a8138a5055a7b0cca21f014f4b24e5b5bb3e09417d7b4\" , \"math\" : \"97842ba3ee0de517ac623832dd184bbb2e9f7df69c54e1bfefd9d40eb0ab2ebe\" , \"countdown\" : \"e59dbfaddb2f39f015e043761bce45fb8c13cc1b290197ad94671f126d0f054d\" , \"sudoku\" : \"b6d7cfb186121debca43dbb54d0ca4986274d4a8bd7d4a88b3926ee4ff400edf\" , }",
+     "meta = { \"task\" : args . task , \"pact_dataset_alias\" : alias , \"pact_config\" : pact_cfg , \"seed\" : seed , \"shuffle_dataset\" : shuffle , \"filter_max_prompt_length\" : None , \"num_rows\" : len ( lens ) , \"columns\" : ds . column_names , \"jsonl_sha256\" : sha256_file ( jpath ) , \"llada_snapshot\" : os . path . basename ( snap ) , \"prompt_tokens_chat_template\" : { \"max\" : max ( lens ) , \"min\" : min ( lens ) , \"mean\" : sum ( lens ) / len ( lens ) } , \"source_sha256\" : { n : sha256_file ( os . path . join ( TASKLAYER , n ) ) for n in ( \"data.py\" , \"utils.py\" , \"rewards.py\" ) } , }",
+     "ok = meta [ \"jsonl_sha256\" ] == EXPECTED_JSONL_SHA256 [ args . task ]",
+     "print ( f\"[materialize] {args.task}: jsonl_sha256 {'MATCHES' if ok else 'DIFFERS FROM'} the rows the paper's baseline runs used\" )"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/common/model_load.py",
+  "source": "baselines/common/model_load.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B3",
+    "remove": [
+     "path = snapshot_download ( MODEL_ID , local_files_only = True )"
+    ],
+    "add": [
+     "path = snapshot_download ( MODEL_ID , revision = EXPECTED_SNAPSHOT , local_files_only = True )"
+    ]
+   },
+   {
+    "id": "B4",
+    "remove": [],
+    "add": [
+     "\"\"\"LLaDA-8B-Instruct loading for the baselines: the same cached snapshot and the same load call as PACT. PACT (pact/utils.py get_model_and_tokenizer, with configs/pact/*.yaml: dtype bfloat16, attn sdpa, load_in_4bit false): AutoModel.from_pretrained(<snapshot dir>, trust_remote_code=True, dtype=bfloat16, quantization_config=None) transformers 4.49 (the baselines' pinned version) spells dtype `torch_dtype`. No quantization (user decision 2026-09-13: the repos hard-code 4-bit NF4; removed). `model_cls` lets DMPO keep its official vendored Fast-dLLM LLaDA class. \"\"\""
+    ],
+    "remove_sha256": [
+     "sha256:1078e5b60acacf3616851fd647dac4f0cb33bf661c49786946e6276f92e366ea"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/common/tasklayer.py",
+  "source": "baselines/common/tasklayer.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [
+     "DATA_DIR = os . environ . get ( \"BASELINE_DATA_DIR\" , os . path . join ( HERE , \"..\" , \"..\" , \"data\" , \"baseline_data\" ) )"
+    ],
+    "remove_sha256": [
+     "sha256:3eddc5668eb19d9e481d25f38037c3721478a014964a07eda56c6a35243c4da8"
+    ]
+   },
+   {
+    "id": "B2",
+    "remove": [
+     "TASKLAYER = os . path . join ( HERE , \"tasklayer_fir\" , \"agrpo\" )"
+    ],
+    "add": [
+     "TASKLAYER = os . path . join ( HERE , \"..\" , \"..\" , \"pact\" )"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/common/tests/dryrun_resolve.py",
+  "source": "baselines/common/tests/dryrun_resolve.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B5",
+    "remove": [
+     "cmd = f\"\"\"source {B}/{method}/configs/{task}.sh; RUN={method}-{task}; OUT=/OUT; if [ {int(smoke)} = 1 ]; then EXTRA=(--max_steps $((2 * MU)) --save_steps \"$MU\"); else EXTRA=(); fi if [ {method} = dmpo ]; then MODELARG=(--pretrained_model_path {snap}); else MODELARG=(--model_path {snap}); fi if [ {method} = dtm ]; then printf '%s\\\\n' \"${{HYDRA_OVERRIDES[@]}}\"; echo \"@@NODES=$NODES GPUS_PER_NODE=$GPUS_PER_NODE CONFIG_NAME=$CONFIG_NAME OFFICIAL_GPUS=$OFFICIAL_GPUS\"; else ARGS=(\"${{OFFICIAL_ARGS[@]}}\" \"${{MODELARG[@]}}\" --run_name \"$RUN\" --output_dir \"$OUT\" \"${{REPRO_ARGS[@]}}\" \"${{EXTRA[@]}}\"); printf '%s\\\\n' \"${{ARGS[@]}}\"; echo \"@@NODES=$NODES MU=$MU ROUNDS=$ROUNDS OFFICIAL_GPUS=$OFFICIAL_GPUS WORKDIR=${{WORKDIR:-.}} ENTRY=$ENTRY ACCEL=$ACCEL_CONFIG\"; fi\"\"\"",
+     "nproc = int ( meta [ \"NODES\" ] ) * 4"
+    ],
+    "add": [
+     "cmd = f\"\"\"source {B}/{method}/configs/{task}.sh; RUN={method}-{task}; OUT=/OUT; if [ {int(smoke)} = 1 ]; then EXTRA=(--max_steps $((2 * MU)) --save_steps \"$MU\"); else EXTRA=(); fi if [ {method} = dmpo ]; then MODELARG=(--pretrained_model_path {snap}); else MODELARG=(--model_path {snap}); fi if [ {method} = dtm ]; then printf '%s\\\\n' \"${{HYDRA_OVERRIDES[@]}}\"; echo \"@@NODES=${{NNODES:-1}} GPUS_PER_NODE=${{NPROC_PER_NODE:-8}} CONFIG_NAME=$CONFIG_NAME OFFICIAL_GPUS=$OFFICIAL_GPUS\"; else ARGS=(\"${{OFFICIAL_ARGS[@]}}\" \"${{MODELARG[@]}}\" --run_name \"$RUN\" --output_dir \"$OUT\" \"${{REPRO_ARGS[@]}}\" \"${{EXTRA[@]}}\"); printf '%s\\\\n' \"${{ARGS[@]}}\"; echo \"@@NODES=$NODES MU=$MU ROUNDS=$ROUNDS OFFICIAL_GPUS=$OFFICIAL_GPUS WORKDIR=${{WORKDIR:-.}} ENTRY=$ENTRY ACCEL=$ACCEL_CONFIG\"; fi\"\"\"",
+     "nproc = int ( meta [ \"OFFICIAL_GPUS\" ] )"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/common/tests/parity_prompts_rewards.py",
+  "source": "baselines/common/tests/parity_prompts_rewards.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [
+     "OUT = os . path . join ( os . environ . get ( \"PACT_WORK_DIR\" , os . path . join ( os . path . dirname ( os . path . abspath ( __file__ ) ) , \"..\" , \"..\" , \"..\" , \"data\" ) ) , \"baseline_data\" )",
+     "RES = os . path . join ( os . environ . get ( \"PACT_WORK_DIR\" , os . path . join ( os . path . dirname ( os . path . abspath ( __file__ ) ) , \"..\" , \"..\" , \"..\" , \"data\" ) ) , \"results\" )"
+    ],
+    "remove_sha256": [
+     "sha256:5d11c5684752f6b00a3d996983c6e3029695fcf86fa8613ed6be4ad05dc3e9c6",
+     "sha256:8ceacd35dbb0c733ead0a71c967a373225e23741b129a2f66646bb983553ef2f"
+    ]
+   },
+   {
+    "id": "B2",
+    "remove": [
+     "spec = importlib . util . spec_from_file_location ( \"pact_rewards\" , os . path . join ( COMMON , \"tasklayer_fir\" , \"agrpo\" , \"rewards.py\" ) )"
+    ],
+    "add": [
+     "spec = importlib . util . spec_from_file_location ( \"pact_rewards\" , os . path . join ( COMMON , \"..\" , \"..\" , \"pact\" , \"rewards.py\" ) )"
+    ]
+   },
+   {
+    "id": "B4",
+    "remove": [],
+    "add": [
+     "\"\"\"Cross-venv parity: prompt token ids and reward values seen by the baselines vs. PACT's own environment. main venv (PACT): python parity_prompts_rewards.py --mode ref --task {gsm8k,math,countdown,sudoku} -> $OUT/parity_ref_<task>.json venv_d1: python parity_prompts_rewards.py --mode d1 --task ... -> compares against the ref, exits 1 on mismatch venv_dtm: python parity_prompts_rewards.py --mode dtm --task ... Prompt ids: PACT tokenizes with tokenizer.apply_chat_template(prompt, add_generation_prompt=True, tokenize=True) (research agrpo/agrpo_trainer.py:98, dofb_trainer.py:145, eval.py:78 = release pact/). d1-family trainers (TRL @0f88c179) build maybe_apply_chat_template(example, tok)[\"prompt\"] then tok(text, add_special_tokens=False) (spg_trainer.py:582-593); DTM builds apply_chat_template(tokenize=False, add_generation_prompt=True) then tok(text, add_special_tokens=False) (lightning_module.py:583-594). All must produce identical ids for every training row. Rewards: PACT's reward components on real completions (PACT's own eval samples for that task: base model plus early and late checkpoints) and adversarial strings; baseline value must equal factor * PACT value exactly (None stays None/NaN). \"\"\""
+    ],
+    "remove_sha256": [
+     "sha256:e5ff93c3697e15a09099f48b2add21e2c977427dab8f51ff0cee596293830703"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/common/tests/test_sampler_epochs_hf.py",
+  "source": "baselines/common/tests/test_sampler_epochs_hf.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/common/tests/test_sampler_replay.py",
+  "source": "baselines/common/tests/test_sampler_replay.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/common/tests/test_spg_eubo_logspace.py",
+  "source": "baselines/common/tests/test_spg_eubo_logspace.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/BUDGET.md",
+  "source": "baselines/d1/BUDGET.md",
+  "rename": false,
+  "mode": "launch",
+  "kind": "doc (cleaned of cluster/job/account detail)"
+ },
+ {
+  "release": "baselines/d1/DEVIATIONS.md",
+  "source": "baselines/d1/DEVIATIONS.md",
+  "rename": false,
+  "mode": "launch",
+  "kind": "doc (cleaned of cluster/job/account detail)"
+ },
+ {
+  "release": "baselines/d1/RECIPE.md",
+  "source": "baselines/d1/RECIPE.md",
+  "rename": false,
+  "mode": "launch",
+  "kind": "doc (cleaned of cluster/job/account detail)"
+ },
+ {
+  "release": "baselines/d1/UPSTREAM.json",
+  "source": "baselines/d1/upstream/UPSTREAM.json",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/configs/countdown.sh",
+  "source": "baselines/d1/configs/countdown.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_countdown.yaml # PACT's eval config for this task (smoke eval + eval chain)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_countdown.yaml",
+     "ACT_CKPT= # D9: probe verdict"
+    ],
+    "remove_sha256": [
+     "sha256:c4b679072ff131fc5fec545202f10f522993bc1ad9de32b6ef166375864f1fa6"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh # relative to baselines/ (d1 env.yml pins = venv_d1 pins, see RECIPE.md)",
+     "PROBE_VERDICT=6117157:off # D9: <probe job id>:<off|whole_layer>"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ],
+    "remove_sha256": [
+     "sha256:01768a8e11623c19abaeb5cd393896d550ea799e285339cdf3e925a7ad7e514f"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/d1/configs/gsm8k.sh",
+  "source": "baselines/d1/configs/gsm8k.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [],
+    "add": [
+     "ACT_CKPT= # D9: probe verdict"
+    ],
+    "remove_sha256": [
+     "sha256:b82089252163dd19e5ea459ea27f0652ed03c8384427441ada14426ae22fc87e"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh # relative to baselines/ (d1 env.yml pins = venv_d1 pins, see RECIPE.md)",
+     "PROBE_VERDICT=6117155:off # D9: <probe job id>:<off|whole_layer>",
+     "case \"${SMOKE:-}:$(basename -- \"${0:-x}\")\" in 0:*|*:submit_full_d1.sh) case \"$PROBE_VERDICT\" in [0-9]*:off|[0-9]*:whole_layer) [ \"${PROBE_VERDICT#*:}\" = \"${ACT_CKPT:-off}\" ] || { echo \"[d1 gsm8k] PROBE_VERDICT=$PROBE_VERDICT disagrees with ACT_CKPT='$ACT_CKPT'\" >&2; return 2; };; *) echo \"[d1 gsm8k] no PROBE_VERDICT: run probe_smoke_d1.sbatch first (STATUS.md OPEN-5)\" >&2; return 2;; esac;; esac # launcher gate for GSM8K (the common launchers gate only non-GSM8K tasks)"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ],
+    "remove_sha256": [
+     "sha256:01768a8e11623c19abaeb5cd393896d550ea799e285339cdf3e925a7ad7e514f"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/d1/configs/math.sh",
+  "source": "baselines/d1/configs/math.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_math500.yaml # PACT's eval config for this task (smoke eval + eval chain)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_math500.yaml",
+     "ACT_CKPT=whole_layer # D9: probe verdict"
+    ],
+    "remove_sha256": [
+     "sha256:113628109e5980b849212ba4f437b01d1272410c81289682e1b5cfea3c654da0"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh # relative to baselines/ (d1 env.yml pins = venv_d1 pins, see RECIPE.md)",
+     "PROBE_VERDICT=6117156:whole_layer # D9: <probe job id>:<off|whole_layer>"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ],
+    "remove_sha256": [
+     "sha256:01768a8e11623c19abaeb5cd393896d550ea799e285339cdf3e925a7ad7e514f"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/d1/configs/sudoku.sh",
+  "source": "baselines/d1/configs/sudoku.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_sudoku.yaml # PACT's eval config for this task (smoke eval + eval chain)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_sudoku.yaml",
+     "ACT_CKPT=whole_layer # D9: probe verdict"
+    ],
+    "remove_sha256": [
+     "sha256:426f41fd25aab434b5b52e87ce021eccc74c5e0cc9b84d8bbc579339100c2fc6"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh # relative to baselines/ (d1 env.yml pins = venv_d1 pins, see RECIPE.md)",
+     "PROBE_VERDICT=6117158:whole_layer # D9: <probe job id>:<off|whole_layer>"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ],
+    "remove_sha256": [
+     "sha256:01768a8e11623c19abaeb5cd393896d550ea799e285339cdf3e925a7ad7e514f"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/d1/repro.patch",
+  "source": "baselines/d1/repro.patch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/LICENSE",
+  "source": "baselines/d1/repro/LICENSE",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/README.md",
+  "source": "baselines/d1/repro/README.md",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/SFT/ddp_config.yaml",
+  "source": "baselines/d1/repro/SFT/ddp_config.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/SFT/sft_train.py",
+  "source": "baselines/d1/repro/SFT/sft_train.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/SFT/sft_trainer.py",
+  "source": "baselines/d1/repro/SFT/sft_trainer.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/dataset/4x4_test_sudoku.csv",
+  "source": "baselines/d1/repro/dataset/4x4_test_sudoku.csv",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/dataset/countdown_cd3_test.jsonl",
+  "source": "baselines/d1/repro/dataset/countdown_cd3_test.jsonl",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/accelerate.yaml",
+  "source": "baselines/d1/repro/diffu-grpo/accelerate.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/data_utils.py",
+  "source": "baselines/d1/repro/diffu-grpo/data_utils.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/diffu_grpo_config.py",
+  "source": "baselines/d1/repro/diffu-grpo/diffu_grpo_config.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/diffu_grpo_train.py",
+  "source": "baselines/d1/repro/diffu-grpo/diffu_grpo_train.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/diffu_grpo_trainer.py",
+  "source": "baselines/d1/repro/diffu-grpo/diffu_grpo_trainer.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/math500_utils.py",
+  "source": "baselines/d1/repro/diffu-grpo/math500_utils.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/reward_func.py",
+  "source": "baselines/d1/repro/diffu-grpo/reward_func.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/run.sh",
+  "source": "baselines/d1/repro/diffu-grpo/run.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/slurm_scripts/accelerate_a100.yaml",
+  "source": "baselines/d1/repro/diffu-grpo/slurm_scripts/accelerate_a100.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/slurm_scripts/code_base.sbatch",
+  "source": "baselines/d1/repro/diffu-grpo/slurm_scripts/code_base.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/slurm_scripts/countdown_base.sbatch",
+  "source": "baselines/d1/repro/diffu-grpo/slurm_scripts/countdown_base.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/slurm_scripts/countdown_sft.sbatch",
+  "source": "baselines/d1/repro/diffu-grpo/slurm_scripts/countdown_sft.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/slurm_scripts/gsm_base.sbatch",
+  "source": "baselines/d1/repro/diffu-grpo/slurm_scripts/gsm_base.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/slurm_scripts/gsm_sft.sbatch",
+  "source": "baselines/d1/repro/diffu-grpo/slurm_scripts/gsm_sft.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/slurm_scripts/math_base.sbatch",
+  "source": "baselines/d1/repro/diffu-grpo/slurm_scripts/math_base.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/slurm_scripts/math_sft.sbatch",
+  "source": "baselines/d1/repro/diffu-grpo/slurm_scripts/math_sft.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/slurm_scripts/sudoku_base.sbatch",
+  "source": "baselines/d1/repro/diffu-grpo/slurm_scripts/sudoku_base.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/slurm_scripts/sudoku_sft.sbatch",
+  "source": "baselines/d1/repro/diffu-grpo/slurm_scripts/sudoku_sft.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/diffu-grpo/slurm_scripts/train.yaml",
+  "source": "baselines/d1/repro/diffu-grpo/slurm_scripts/train.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/env.yml",
+  "source": "baselines/d1/repro/env.yml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/eval/countdown.py",
+  "source": "baselines/d1/repro/eval/countdown.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/eval/eval.py",
+  "source": "baselines/d1/repro/eval/eval.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/eval/generate.py",
+  "source": "baselines/d1/repro/eval/generate.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/eval/gsm8k.py",
+  "source": "baselines/d1/repro/eval/gsm8k.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/eval/human_eval.py",
+  "source": "baselines/d1/repro/eval/human_eval.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/eval/math500.py",
+  "source": "baselines/d1/repro/eval/math500.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/eval/mbpp.py",
+  "source": "baselines/d1/repro/eval/mbpp.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/eval/parse_and_get_acc.py",
+  "source": "baselines/d1/repro/eval/parse_and_get_acc.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/eval/parser_helper.py",
+  "source": "baselines/d1/repro/eval/parser_helper.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/eval/parser_json.py",
+  "source": "baselines/d1/repro/eval/parser_json.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/eval/parsers.py",
+  "source": "baselines/d1/repro/eval/parsers.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/eval/run_eval.sh",
+  "source": "baselines/d1/repro/eval/run_eval.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/repro/eval/sudoku.py",
+  "source": "baselines/d1/repro/eval/sudoku.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/tests/check_grad_sync.py",
+  "source": "baselines/d1/tests/check_grad_sync.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/tests/check_toy.py",
+  "source": "baselines/d1/tests/check_toy.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/tests/dryrun_resolve_d1.py",
+  "source": "baselines/d1/tests/dryrun_resolve_d1.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [
+     "DATA_DIR = os . environ . get ( \"BASELINE_DATA_DIR\" , os . path . join ( os . environ . get ( \"PACT_WORK_DIR\" , os . path . join ( os . path . dirname ( os . path . abspath ( __file__ ) ) , \"..\" , \"..\" , \"..\" , \"data\" ) ) , \"baseline_data\" ) )"
+    ],
+    "remove_sha256": [
+     "sha256:3eddc5668eb19d9e481d25f38037c3721478a014964a07eda56c6a35243c4da8"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "nproc , mu = int ( meta [ \"NODES\" ] ) * 4 , int ( meta [ \"MU\" ] )"
+    ],
+    "add": [
+     "nproc , mu = int ( meta [ \"OFFICIAL_GPUS\" ] ) , int ( meta [ \"MU\" ] )"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/d1/tests/parity_rewards_d1.py",
+  "source": "baselines/d1/tests/parity_rewards_d1.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [
+     "D1P = os . path . join ( os . environ . get ( \"PACT_WORK_DIR\" , os . path . join ( os . path . dirname ( os . path . abspath ( __file__ ) ) , \"..\" , \"..\" , \"..\" , \"data\" ) ) , \"baseline_data\" , \"d1_parity\" )"
+    ],
+    "remove_sha256": [
+     "sha256:80dc96ca32d67661a703689fb95e669186b70691ac4e14ec666f9a157c95b108"
+    ]
+   },
+   {
+    "id": "B4",
+    "remove": [
+     "\"\"\"Cross-venv prompt-id and reward parity for d1, on a LARGER fixture than common/tests/parity_prompts_rewards.py (>= 2,000 real completions per task). The comparison logic is that script's, unchanged (imported); only the fixture file list and the output directory differ, so the shared refs in baseline_data/ are never overwritten. main venv (PACT): python parity_rewards_d1.py --mode ref --task <t> -> $D1P/parity_ref_<t>.json venv_d1: python parity_rewards_d1.py --mode d1 --task <t> -> compares, exits 1 on any mismatch D1P = $SCRATCH/lfpo/baseline_data/d1_parity (holds symlinks to the materialized <task>_train.jsonl). Fixture per task: PACT's base-model eval samples at 256 and 512, plus every evaluated checkpoint of PACT's own run at 256 and 512 (dofb-* chains), capped at MAX_FILES files, plus the shared adversarial strings. The d1 prompt path (maybe_apply_chat_template -> tok(text, add_special_tokens=False), diffu_grpo_trainer.py:385-395) is checked on every row. \"\"\""
+    ],
+    "add": [
+     "\"\"\"Cross-venv prompt-id and reward parity for d1, on a LARGER fixture than common/tests/parity_prompts_rewards.py (>= 2,000 real completions per task). The comparison logic is that script's, unchanged (imported); only the fixture file list and the output directory differ, so the shared refs in baseline_data/ are never overwritten. main venv (PACT): python parity_rewards_d1.py --mode ref --task <t> -> $D1P/parity_ref_<t>.json venv_d1: python parity_rewards_d1.py --mode d1 --task <t> -> compares, exits 1 on any mismatch D1P = $PACT_WORK_DIR/baseline_data/d1_parity (holds symlinks to the materialized <task>_train.jsonl). Fixture per task: PACT's base-model eval samples at 256 and 512, plus every evaluated checkpoint of PACT's own run at 256 and 512 (dofb-* chains), capped at MAX_FILES files, plus the shared adversarial strings. The d1 prompt path (maybe_apply_chat_template -> tok(text, add_special_tokens=False), diffu_grpo_trainer.py:385-395) is checked on every row. \"\"\""
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/d1/tests/run_toy_tests.sh",
+  "source": "baselines/d1/tests/run_toy_tests.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [
+     "W=\"$SCRATCH/lfpo/d1_tests/toy_$TASK\"; rm -rf \"$W\"; mkdir -p \"$W\""
+    ],
+    "add": [
+     "B=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")/../..\" && pwd)\"; T=\"$B/d1/tests\"",
+     "W=\"${PACT_WORK_DIR:-$B/../data}/d1_tests/toy_$TASK\"; rm -rf \"$W\"; mkdir -p \"$W\""
+    ],
+    "remove_sha256": [
+     "sha256:90aa4fccb84ffc5d3f65c8035bb4ef90318e203fd347bc96b727aa42882cbd4d"
+    ]
+   },
+   {
+    "id": "B7",
+    "remove": [
+     "source \"$B/common/env/activate_d1.sh\" >/dev/null || exit 2"
+    ],
+    "add": []
+   }
+  ]
+ },
+ {
+  "release": "baselines/d1/tests/test_eval_load_d1.py",
+  "source": "baselines/d1/tests/test_eval_load_d1.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [
+     "REAL = os . environ . get ( \"SPG_GSM8K_CKPT\" , \"\" )"
+    ],
+    "remove_sha256": [
+     "sha256:b2a0d68e199d2dc27f90cf95933a915f4c9166c7429f0ccfd67c939455687921"
+    ]
+   },
+   {
+    "id": "B4",
+    "remove": [
+     "\"\"\"Eval-loadability (PACT's main venv): a d1 checkpoint written by the real repro entry (toy run A) loads the way PACT's agrpo/eval.py:152-153 loads every checkpoint -- PeftModel.from_pretrained(<LLaDA>, <checkpoint dir>) -- with every LoRA tensor applied, and its tensor names follow the same scheme as a real 8B baseline checkpoint already evaluated by PACT's chain (SPG GSM8K checkpoint-100, same LoRA target list), so the 8B adapters of a full run load the same way. python test_eval_load_d1.py --ckpt $SCRATCH/lfpo/d1_tests/toy_gsm8k/A/checkpoint-15 \"\"\""
+    ],
+    "add": [
+     "\"\"\"Eval-loadability (PACT's main venv): a d1 checkpoint written by the real repro entry (toy run A) loads the way PACT's agrpo/eval.py:152-153 loads every checkpoint -- PeftModel.from_pretrained(<LLaDA>, <checkpoint dir>) -- with every LoRA tensor applied, and its tensor names follow the same scheme as a real 8B baseline checkpoint already evaluated by PACT's chain (SPG GSM8K checkpoint-100, same LoRA target list), so the 8B adapters of a full run load the same way. python test_eval_load_d1.py --ckpt $PACT_WORK_DIR/d1_tests/toy_gsm8k/A/checkpoint-15 \"\"\""
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/d1/tests/test_sampler_epochs_d1.py",
+  "source": "baselines/d1/tests/test_sampler_epochs_d1.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/tests/toy_entry.py",
+  "source": "baselines/d1/tests/toy_entry.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/d1/tests/toy_llada.py",
+  "source": "baselines/d1/tests/toy_llada.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/BUDGET.md",
+  "source": "baselines/dam/BUDGET.md",
+  "rename": false,
+  "mode": "launch",
+  "kind": "doc (cleaned of cluster/job/account detail)"
+ },
+ {
+  "release": "baselines/dam/DEVIATIONS.md",
+  "source": "baselines/dam/DEVIATIONS.md",
+  "rename": false,
+  "mode": "launch",
+  "kind": "doc (cleaned of cluster/job/account detail)"
+ },
+ {
+  "release": "baselines/dam/RECIPE.md",
+  "source": "baselines/dam/RECIPE.md",
+  "rename": false,
+  "mode": "launch",
+  "kind": "doc (cleaned of cluster/job/account detail)"
+ },
+ {
+  "release": "baselines/dam/SPEC.md",
+  "source": "baselines/dam/SPEC.md",
+  "rename": false,
+  "mode": "launch",
+  "kind": "doc (cleaned of cluster/job/account detail)"
+ },
+ {
+  "release": "baselines/dam/UPSTREAM.json",
+  "source": "(new file)",
+  "rename": false,
+  "mode": "launch"
+ },
+ {
+  "release": "baselines/dam/configs/countdown.sh",
+  "source": "baselines/dam/configs/countdown.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_countdown.yaml # PACT's eval config for this task (smoke eval + eval chain)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_countdown.yaml",
+     "ACT_CKPT= # D9: probe verdict"
+    ],
+    "remove_sha256": [
+     "sha256:da8d47856609399077a5a322c7f9ba5cfdcd24d6642fb44e3ee3ebebbc5d727e"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh # relative to baselines/ (d1 stack, venv_d1)",
+     "PROBE_VERDICT=22961781:off # D9: <probe job id>:<off|whole_layer>"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ],
+    "remove_sha256": [
+     "sha256:42a667d7661e766dc06fdd494395e27cdb33bbaac2b0061b4579570171d2e53a"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dam/configs/gsm8k.sh",
+  "source": "baselines/dam/configs/gsm8k.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [],
+    "add": [
+     "ACT_CKPT= # D9: probe verdict"
+    ],
+    "remove_sha256": [
+     "sha256:0444bceead92fb9ab6ece77a47d2b3fe38d259540846069e3bbb89c1d1ada596"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh # relative to baselines/ (d1 stack, venv_d1)",
+     "PROBE_VERDICT=22961775:off # D9: <probe job id>:<off|whole_layer>"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ],
+    "remove_sha256": [
+     "sha256:42a667d7661e766dc06fdd494395e27cdb33bbaac2b0061b4579570171d2e53a"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dam/configs/math.sh",
+  "source": "baselines/dam/configs/math.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_math500.yaml # PACT's eval config for this task (smoke eval + eval chain)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_math500.yaml",
+     "ACT_CKPT= # D9: probe verdict"
+    ],
+    "remove_sha256": [
+     "sha256:40fca789f86ab422b1a5d2360ddf65cb4d80ca055d3c48dc88c7995a85435fc7"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh # relative to baselines/ (d1 stack, venv_d1)",
+     "PROBE_VERDICT=521230:off # D9: <probe job id>:<off|whole_layer>"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ],
+    "remove_sha256": [
+     "sha256:42a667d7661e766dc06fdd494395e27cdb33bbaac2b0061b4579570171d2e53a"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dam/configs/sudoku.sh",
+  "source": "baselines/dam/configs/sudoku.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_sudoku.yaml # PACT's eval config for this task (smoke eval + eval chain)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_sudoku.yaml",
+     "ACT_CKPT= # D9: probe verdict"
+    ],
+    "remove_sha256": [
+     "sha256:90d9c5fd9b8b7959ee8f85d3be578c389187f3c8ebb99ee1d9c38c13632e8add"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh # relative to baselines/ (d1 stack, venv_d1)",
+     "PROBE_VERDICT=22961794:off # D9: <probe job id>:<off|whole_layer>"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ],
+    "remove_sha256": [
+     "sha256:42a667d7661e766dc06fdd494395e27cdb33bbaac2b0061b4579570171d2e53a"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dam/repro.patch",
+  "source": "baselines/dam/repro.patch",
+  "rename": false,
+  "mode": "launch",
+  "kind": "regenerated: diff -ruN d1/upstream dam/repro (research copy predates D13)"
+ },
+ {
+  "release": "baselines/dam/repro/LICENSE",
+  "source": "baselines/dam/repro/LICENSE",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/README.md",
+  "source": "baselines/dam/repro/README.md",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/SFT/ddp_config.yaml",
+  "source": "baselines/dam/repro/SFT/ddp_config.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/SFT/sft_train.py",
+  "source": "baselines/dam/repro/SFT/sft_train.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/SFT/sft_trainer.py",
+  "source": "baselines/dam/repro/SFT/sft_trainer.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/dataset/4x4_test_sudoku.csv",
+  "source": "baselines/dam/repro/dataset/4x4_test_sudoku.csv",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/dataset/countdown_cd3_test.jsonl",
+  "source": "baselines/dam/repro/dataset/countdown_cd3_test.jsonl",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/accelerate.yaml",
+  "source": "baselines/dam/repro/diffu-grpo/accelerate.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/dam_config.py",
+  "source": "baselines/dam/repro/diffu-grpo/dam_config.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/dam_train.py",
+  "source": "baselines/dam/repro/diffu-grpo/dam_train.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/dam_trainer.py",
+  "source": "baselines/dam/repro/diffu-grpo/dam_trainer.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/data_utils.py",
+  "source": "baselines/dam/repro/diffu-grpo/data_utils.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/diffu_grpo_config.py",
+  "source": "baselines/dam/repro/diffu-grpo/diffu_grpo_config.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/diffu_grpo_train.py",
+  "source": "baselines/dam/repro/diffu-grpo/diffu_grpo_train.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/diffu_grpo_trainer.py",
+  "source": "baselines/dam/repro/diffu-grpo/diffu_grpo_trainer.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/math500_utils.py",
+  "source": "baselines/dam/repro/diffu-grpo/math500_utils.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/reward_func.py",
+  "source": "baselines/dam/repro/diffu-grpo/reward_func.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/run.sh",
+  "source": "baselines/dam/repro/diffu-grpo/run.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/slurm_scripts/accelerate_a100.yaml",
+  "source": "baselines/dam/repro/diffu-grpo/slurm_scripts/accelerate_a100.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/slurm_scripts/code_base.sbatch",
+  "source": "baselines/dam/repro/diffu-grpo/slurm_scripts/code_base.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/slurm_scripts/countdown_base.sbatch",
+  "source": "baselines/dam/repro/diffu-grpo/slurm_scripts/countdown_base.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/slurm_scripts/countdown_sft.sbatch",
+  "source": "baselines/dam/repro/diffu-grpo/slurm_scripts/countdown_sft.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/slurm_scripts/gsm_base.sbatch",
+  "source": "baselines/dam/repro/diffu-grpo/slurm_scripts/gsm_base.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/slurm_scripts/gsm_sft.sbatch",
+  "source": "baselines/dam/repro/diffu-grpo/slurm_scripts/gsm_sft.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/slurm_scripts/math_base.sbatch",
+  "source": "baselines/dam/repro/diffu-grpo/slurm_scripts/math_base.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/slurm_scripts/math_sft.sbatch",
+  "source": "baselines/dam/repro/diffu-grpo/slurm_scripts/math_sft.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/slurm_scripts/sudoku_base.sbatch",
+  "source": "baselines/dam/repro/diffu-grpo/slurm_scripts/sudoku_base.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/slurm_scripts/sudoku_sft.sbatch",
+  "source": "baselines/dam/repro/diffu-grpo/slurm_scripts/sudoku_sft.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/diffu-grpo/slurm_scripts/train.yaml",
+  "source": "baselines/dam/repro/diffu-grpo/slurm_scripts/train.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/env.yml",
+  "source": "baselines/dam/repro/env.yml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/eval/countdown.py",
+  "source": "baselines/dam/repro/eval/countdown.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/eval/eval.py",
+  "source": "baselines/dam/repro/eval/eval.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/eval/generate.py",
+  "source": "baselines/dam/repro/eval/generate.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/eval/gsm8k.py",
+  "source": "baselines/dam/repro/eval/gsm8k.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/eval/human_eval.py",
+  "source": "baselines/dam/repro/eval/human_eval.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/eval/math500.py",
+  "source": "baselines/dam/repro/eval/math500.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/eval/mbpp.py",
+  "source": "baselines/dam/repro/eval/mbpp.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/eval/parse_and_get_acc.py",
+  "source": "baselines/dam/repro/eval/parse_and_get_acc.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/eval/parser_helper.py",
+  "source": "baselines/dam/repro/eval/parser_helper.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/eval/parser_json.py",
+  "source": "baselines/dam/repro/eval/parser_json.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/eval/parsers.py",
+  "source": "baselines/dam/repro/eval/parsers.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/eval/run_eval.sh",
+  "source": "baselines/dam/repro/eval/run_eval.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/repro/eval/sudoku.py",
+  "source": "baselines/dam/repro/eval/sudoku.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/tests/check_grad_sync_dam.py",
+  "source": "baselines/dam/tests/check_grad_sync_dam.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/tests/check_toy.py",
+  "source": "baselines/dam/tests/check_toy.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/tests/dryrun_resolve_dam.py",
+  "source": "baselines/dam/tests/dryrun_resolve_dam.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [
+     "DATA_DIR = os . environ . get ( \"BASELINE_DATA_DIR\" , os . path . join ( os . environ . get ( \"PACT_WORK_DIR\" , os . path . join ( os . path . dirname ( os . path . abspath ( __file__ ) ) , \"..\" , \"..\" , \"..\" , \"data\" ) ) , \"baseline_data\" ) )"
+    ],
+    "remove_sha256": [
+     "sha256:3eddc5668eb19d9e481d25f38037c3721478a014964a07eda56c6a35243c4da8"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "nproc , mu = int ( meta [ \"NODES\" ] ) * 4 , int ( meta [ \"MU\" ] )"
+    ],
+    "add": [
+     "nproc , mu = int ( meta [ \"OFFICIAL_GPUS\" ] ) , int ( meta [ \"MU\" ] )"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dam/tests/run_all_cpu_tests.sh",
+  "source": "baselines/dam/tests/run_all_cpu_tests.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [
+     "B=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")/../..\" && pwd)\"; T=\"$B/dam/tests\"; O=\"$T/outputs\"; mkdir -p \"$O\""
+    ],
+    "remove_sha256": [
+     "sha256:17360cb2327a77115a7f7e6f900b1fb93083e35feaf5c647780bf915ab2feb61"
+    ]
+   },
+   {
+    "id": "B7",
+    "remove": [
+     "source \"$B/common/env/activate_d1.sh\" >/dev/null 2>&1 || exit 2"
+    ],
+    "add": []
+   }
+  ]
+ },
+ {
+  "release": "baselines/dam/tests/run_toy_tests.sh",
+  "source": "baselines/dam/tests/run_toy_tests.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [
+     ": \"${SCRATCH:?}\"",
+     "W=\"$SCRATCH/lfpo/dam_tests/toy_$TASK\"; rm -rf -- \"${W:?}\"; mkdir -p \"$W\""
+    ],
+    "add": [
+     "B=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")/../..\" && pwd)\"; T=\"$B/dam/tests\"",
+     ": \"${PACT_WORK_DIR:=$B/../data}\"",
+     "W=\"$PACT_WORK_DIR/dam_tests/toy_$TASK\"; rm -rf -- \"${W:?}\"; mkdir -p \"$W\""
+    ],
+    "remove_sha256": [
+     "sha256:291a7e18cea0486e76829ada15b283cd347fa9e58851fac2404d17a77e50ccb9"
+    ]
+   },
+   {
+    "id": "B7",
+    "remove": [
+     "source \"$B/common/env/activate_d1.sh\" >/dev/null || exit 2"
+    ],
+    "add": []
+   }
+  ]
+ },
+ {
+  "release": "baselines/dam/tests/test_dam_continuation.py",
+  "source": "baselines/dam/tests/test_dam_continuation.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/tests/test_dam_equations.py",
+  "source": "baselines/dam/tests/test_dam_equations.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/tests/toy_entry_dam.py",
+  "source": "baselines/dam/tests/toy_entry_dam.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dam/tests/toy_llada.py",
+  "source": "baselines/dam/tests/toy_llada.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/DEVIATIONS.md",
+  "source": "baselines/dmpo/DEVIATIONS.md",
+  "rename": false,
+  "mode": "launch",
+  "kind": "doc (cleaned of cluster/job/account detail)"
+ },
+ {
+  "release": "baselines/dmpo/UPSTREAM.json",
+  "source": "baselines/dmpo/upstream/UPSTREAM.json",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/configs/countdown.sh",
+  "source": "baselines/dmpo/configs/countdown.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_countdown.yaml # PACT's eval config for this task (smoke eval + eval chain)",
+     "ACT_CKPT= # D9: probe_smoke_d1 verdict (job 59807089, 2026-09-14)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_countdown.yaml",
+     "ACT_CKPT= # D9: probe_smoke_d1 verdict"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh",
+     "NODES=2",
+     "PROBE_VERDICT=59807089:off # D9: <probe_smoke_d1 job id>:<off|whole_layer>, required by run_d1_fir.sbatch SMOKE=0"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dmpo/configs/gsm8k.sh",
+  "source": "baselines/dmpo/configs/gsm8k.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh",
+     "NODES=2"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dmpo/configs/math.sh",
+  "source": "baselines/dmpo/configs/math.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_math500.yaml # PACT's eval config for this task (smoke eval + eval chain)",
+     "ACT_CKPT=whole_layer # D9: probe_smoke_d1 verdict (job 59807088, 2026-09-14)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_math500.yaml",
+     "ACT_CKPT=whole_layer # D9: probe_smoke_d1 verdict"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh",
+     "NODES=2",
+     "PROBE_VERDICT=59807088:whole_layer # D9: <probe_smoke_d1 job id>:<off|whole_layer>, required by run_d1_fir.sbatch SMOKE=0"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dmpo/configs/sudoku.sh",
+  "source": "baselines/dmpo/configs/sudoku.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_sudoku.yaml # PACT's eval config for this task (smoke eval + eval chain)",
+     "ACT_CKPT=whole_layer # D9: probe_smoke_d1 verdict (job 59807090, 2026-09-14)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_sudoku.yaml",
+     "ACT_CKPT=whole_layer # D9: probe_smoke_d1 verdict"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh",
+     "NODES=2",
+     "PROBE_VERDICT=59807090:whole_layer # D9: <probe_smoke_d1 job id>:<off|whole_layer>, required by run_d1_fir.sbatch SMOKE=0"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dmpo/repro.patch",
+  "source": "baselines/dmpo/repro.patch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/.gitignore",
+  "source": "baselines/dmpo/repro/.gitignore",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/DMPO/DMPO_config.py",
+  "source": "baselines/dmpo/repro/DMPO/DMPO_config.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/DMPO/accelerate.yaml",
+  "source": "baselines/dmpo/repro/DMPO/accelerate.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/DMPO/data_utils.py",
+  "source": "baselines/dmpo/repro/DMPO/data_utils.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/DMPO/dmpo_train.py",
+  "source": "baselines/dmpo/repro/DMPO/dmpo_train.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/DMPO/dmpo_train_config.yaml",
+  "source": "baselines/dmpo/repro/DMPO/dmpo_train_config.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/DMPO/dmpo_trainer.py",
+  "source": "baselines/dmpo/repro/DMPO/dmpo_trainer.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/DMPO/loop_updated.sh",
+  "source": "baselines/dmpo/repro/DMPO/loop_updated.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/DMPO/math500_utils.py",
+  "source": "baselines/dmpo/repro/DMPO/math500_utils.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/DMPO/model_utils.py",
+  "source": "baselines/dmpo/repro/DMPO/model_utils.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/DMPO/reward_func.py",
+  "source": "baselines/dmpo/repro/DMPO/reward_func.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/DMPO/run_dmpo.sh",
+  "source": "baselines/dmpo/repro/DMPO/run_dmpo.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/DMPO/utils.py",
+  "source": "baselines/dmpo/repro/DMPO/utils.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/LICENSE",
+  "source": "baselines/dmpo/repro/LICENSE",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/README.md",
+  "source": "baselines/dmpo/repro/README.md",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/dataset/4x4_test_sudoku.csv",
+  "source": "baselines/dmpo/repro/dataset/4x4_test_sudoku.csv",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/dataset/countdown_cd3_test.jsonl",
+  "source": "baselines/dmpo/repro/dataset/countdown_cd3_test.jsonl",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/env.yml",
+  "source": "baselines/dmpo/repro/env.yml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/eval/batch_eval.sh",
+  "source": "baselines/dmpo/repro/eval/batch_eval.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/eval/countdown.py",
+  "source": "baselines/dmpo/repro/eval/countdown.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/eval/eval.py",
+  "source": "baselines/dmpo/repro/eval/eval.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/eval/eval_dream.py",
+  "source": "baselines/dmpo/repro/eval/eval_dream.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/eval/generate.py",
+  "source": "baselines/dmpo/repro/eval/generate.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/eval/gsm8k.py",
+  "source": "baselines/dmpo/repro/eval/gsm8k.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/eval/math500.py",
+  "source": "baselines/dmpo/repro/eval/math500.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/eval/parse_and_get_acc.py",
+  "source": "baselines/dmpo/repro/eval/parse_and_get_acc.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/eval/parser_helper.py",
+  "source": "baselines/dmpo/repro/eval/parser_helper.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/eval/parsers.py",
+  "source": "baselines/dmpo/repro/eval/parsers.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/eval/run_eval.sh",
+  "source": "baselines/dmpo/repro/eval/run_eval.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/eval/sudoku.py",
+  "source": "baselines/dmpo/repro/eval/sudoku.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/fast_samplers/fast_dllm/configuration_llada.py",
+  "source": "baselines/dmpo/repro/fast_samplers/fast_dllm/configuration_llada.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/fast_samplers/fast_dllm/generate.py",
+  "source": "baselines/dmpo/repro/fast_samplers/fast_dllm/generate.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/fast_samplers/fast_dllm/modeling_llada.py",
+  "source": "baselines/dmpo/repro/fast_samplers/fast_dllm/modeling_llada.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/fast_samplers/fast_dream/__init__.py",
+  "source": "baselines/dmpo/repro/fast_samplers/fast_dream/__init__.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/fast_samplers/fast_dream/configuration_dream.py",
+  "source": "baselines/dmpo/repro/fast_samplers/fast_dream/configuration_dream.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/fast_samplers/fast_dream/generate.py",
+  "source": "baselines/dmpo/repro/fast_samplers/fast_dream/generate.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/fast_samplers/fast_dream/modeling_dream.py",
+  "source": "baselines/dmpo/repro/fast_samplers/fast_dream/modeling_dream.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/fast_samplers/freedave/configuration_llada.py",
+  "source": "baselines/dmpo/repro/fast_samplers/freedave/configuration_llada.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/fast_samplers/freedave/generate.py",
+  "source": "baselines/dmpo/repro/fast_samplers/freedave/generate.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/fast_samplers/freedave/modeling_llada.py",
+  "source": "baselines/dmpo/repro/fast_samplers/freedave/modeling_llada.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/fast_samplers/llada/configuration_llada.py",
+  "source": "baselines/dmpo/repro/fast_samplers/llada/configuration_llada.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/fast_samplers/llada/generate.py",
+  "source": "baselines/dmpo/repro/fast_samplers/llada/generate.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/fast_samplers/llada/modeling_llada.py",
+  "source": "baselines/dmpo/repro/fast_samplers/llada/modeling_llada.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/fast_samplers/wino/configuration_llada.py",
+  "source": "baselines/dmpo/repro/fast_samplers/wino/configuration_llada.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/fast_samplers/wino/generate.py",
+  "source": "baselines/dmpo/repro/fast_samplers/wino/generate.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/fast_samplers/wino/modeling_llada.py",
+  "source": "baselines/dmpo/repro/fast_samplers/wino/modeling_llada.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/setup_env.sh",
+  "source": "baselines/dmpo/repro/setup_env.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dmpo/repro/tests/test_dream_cpu.py",
+  "source": "baselines/dmpo/repro/tests/test_dream_cpu.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/BUDGET.md",
+  "source": "baselines/dtm/BUDGET.md",
+  "rename": false,
+  "mode": "launch",
+  "kind": "doc (cleaned of cluster/job/account detail)"
+ },
+ {
+  "release": "baselines/dtm/DEVIATIONS.md",
+  "source": "baselines/dtm/DEVIATIONS.md",
+  "rename": false,
+  "mode": "launch",
+  "kind": "doc (cleaned of cluster/job/account detail)"
+ },
+ {
+  "release": "baselines/dtm/RECIPE.md",
+  "source": "baselines/dtm/RECIPE.md",
+  "rename": false,
+  "mode": "launch",
+  "kind": "doc (cleaned of cluster/job/account detail)"
+ },
+ {
+  "release": "baselines/dtm/UPSTREAM.json",
+  "source": "baselines/dtm/upstream/UPSTREAM.json",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/configs/countdown.sh",
+  "source": "baselines/dtm/configs/countdown.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "export DTM_BUILD_S_EST=755 DTM_REFRESH_S_EST=189 DTM_STEP_S_EST=7.7 # measured by probe 64241756 (x1.1/x1.15 headroom included); ~15.4 h steps + 288 x 189 s refresh + 6 builds = ~32 h"
+    ],
+    "add": [
+     "ACT_CKPT=",
+     "export DTM_BUILD_S_EST=755 DTM_REFRESH_S_EST=189 DTM_STEP_S_EST=7.7"
+    ],
+    "remove_sha256": [
+     "sha256:e43267cbcd80daf97f2ca90f431f13a7d41389eb238852c18e00c5262ce93476"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_dtm.sh",
+     "GPUS_PER_NODE=4",
+     "PROBE_VERDICT=64241756:off",
+     "N_CHUNKS=24 # ~32 h / ~1.8 h = 18 chunks, +30 %",
+     "nodes=2 devices=4 world_size=8"
+    ],
+    "add": [
+     "STACK=dtm # Python stack: baselines/requirements-dtm.txt (activate it before run_baseline.sh)",
+     "nodes=${NNODES:-1} devices=${NPROC_PER_NODE:-8} world_size=8 # official world size 8 (any nodes x devices = 8)"
+    ],
+    "remove_sha256": [
+     "sha256:4bcc86f516aab979a5b33475a6b2c3f47ba0ace4fb9371b098fad947846ca517"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dtm/configs/gsm8k.sh",
+  "source": "baselines/dtm/configs/gsm8k.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "ACT_CKPT= # smoke 59690643 ran the full GSM8K config without checkpointing"
+    ],
+    "add": [
+     "ACT_CKPT="
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_dtm.sh",
+     "GPUS_PER_NODE=4",
+     "N_CHUNKS=30 # chunks per array (~40 h of training at ~1.8 h per chunk, with headroom)",
+     "nodes=2 devices=4 world_size=8"
+    ],
+    "add": [
+     "STACK=dtm # Python stack: baselines/requirements-dtm.txt (activate it before run_baseline.sh)",
+     "nodes=${NNODES:-1} devices=${NPROC_PER_NODE:-8} world_size=8 # official world size 8 (any nodes x devices = 8)"
+    ],
+    "remove_sha256": [
+     "sha256:4bcc86f516aab979a5b33475a6b2c3f47ba0ace4fb9371b098fad947846ca517",
+     "sha256:f5b2943ea410376f39c628b091b0c9bc6a0429af4867ab9c124a935509511395"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dtm/configs/math.sh",
+  "source": "baselines/dtm/configs/math.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "export DTM_BUILD_S_EST=3194 DTM_REFRESH_S_EST=799 DTM_STEP_S_EST=19.4 # measured by probe 22961800 (x1.1/x1.15 headroom included)"
+    ],
+    "add": [
+     "ACT_CKPT=",
+     "export DTM_BUILD_S_EST=3194 DTM_REFRESH_S_EST=799 DTM_STEP_S_EST=19.4"
+    ],
+    "remove_sha256": [
+     "sha256:bf2931947cc3ae64dd9db27b1ca3c5336bfd6e7a643abb393cc302a97dfe350c"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_dtm.sh",
+     "NODES=2",
+     "GPUS_PER_NODE=4",
+     "PROBE_VERDICT=22961800:off",
+     "N_CHUNKS=60",
+     "nodes=2 devices=4 world_size=8"
+    ],
+    "add": [
+     "STACK=dtm # Python stack: baselines/requirements-dtm.txt (activate it before run_baseline.sh)",
+     "nodes=${NNODES:-1} devices=${NPROC_PER_NODE:-8} world_size=8 # official world size 8 (any nodes x devices = 8)"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dtm/configs/sudoku.sh",
+  "source": "baselines/dtm/configs/sudoku.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "export DTM_BUILD_S_EST=656 DTM_REFRESH_S_EST=164 DTM_STEP_S_EST=15.5 # measured by probe 64241760 (x1.1/x1.15 headroom included); 5120 x 15.5 s + 160 x 164 s refresh + 20 builds = ~33 h"
+    ],
+    "add": [
+     "ACT_CKPT=",
+     "export DTM_BUILD_S_EST=656 DTM_REFRESH_S_EST=164 DTM_STEP_S_EST=15.5"
+    ],
+    "remove_sha256": [
+     "sha256:2356b87251cc767204868f93c38cbe51f7a6cd225c831bb4e6aff0f935522bbc"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_dtm.sh",
+     "NODES=2",
+     "GPUS_PER_NODE=4",
+     "PROBE_VERDICT=64241760:off",
+     "N_CHUNKS=28 # ~33 h / ~1.8 h = 19 chunks, + headroom for wasted builds at phase boundaries",
+     "nodes=2 devices=4 world_size=8"
+    ],
+    "add": [
+     "STACK=dtm # Python stack: baselines/requirements-dtm.txt (activate it before run_baseline.sh)",
+     "nodes=${NNODES:-1} devices=${NPROC_PER_NODE:-8} world_size=8 # official world size 8 (any nodes x devices = 8)"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dtm/repro.patch",
+  "source": "baselines/dtm/repro.patch",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [],
+    "add": [
+     "+nodes: 2 # [BASELINE-REPRO] research runs: 2 nodes x 4 H100 = 8 GPUs (official: 4 nodes x 2); run_baseline.sh overrides nodes/devices",
+     "+nodes: 2 # [BASELINE-REPRO] research runs: 2 nodes x 4 H100 = 8 GPUs (official: 4 nodes x 2); run_baseline.sh overrides nodes/devices"
+    ],
+    "remove_sha256": [
+     "sha256:d03d7857650565a72b911f6a5178ec1ceb80e3be23754fcd5fc90b2817f1d288",
+     "sha256:d03d7857650565a72b911f6a5178ec1ceb80e3be23754fcd5fc90b2817f1d288"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dtm/repro/.gitignore",
+  "source": "baselines/dtm/repro/.gitignore",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/LICENSE",
+  "source": "baselines/dtm/repro/LICENSE",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/README.md",
+  "source": "baselines/dtm/repro/README.md",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/configs/countdown.yaml",
+  "source": "baselines/dtm/repro/configs/countdown.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/configs/gsm8k_ext.yaml",
+  "source": "baselines/dtm/repro/configs/gsm8k_ext.yaml",
+  "rename": false,
+  "mode": "yaml"
+ },
+ {
+  "release": "baselines/dtm/repro/configs/math_ext.yaml",
+  "source": "baselines/dtm/repro/configs/math_ext.yaml",
+  "rename": false,
+  "mode": "yaml"
+ },
+ {
+  "release": "baselines/dtm/repro/configs/sudoku.yaml",
+  "source": "baselines/dtm/repro/configs/sudoku.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/data/test_sudoku_split_new.csv",
+  "source": "baselines/dtm/repro/data/test_sudoku_split_new.csv",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/dtm/__init__.py",
+  "source": "baselines/dtm/repro/dtm/__init__.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/dtm/configuration_llada.py",
+  "source": "baselines/dtm/repro/dtm/configuration_llada.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/dtm/data_utils.py",
+  "source": "baselines/dtm/repro/dtm/data_utils.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/dtm/guards.py",
+  "source": "baselines/dtm/repro/dtm/guards.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/dtm/lightning_module.py",
+  "source": "baselines/dtm/repro/dtm/lightning_module.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/dtm/resumable.py",
+  "source": "baselines/dtm/repro/dtm/resumable.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/dtm/reward_func.py",
+  "source": "baselines/dtm/repro/dtm/reward_func.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/dtm/train.py",
+  "source": "baselines/dtm/repro/dtm/train.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/environment.yml",
+  "source": "baselines/dtm/repro/environment.yml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/eval/__init__.py",
+  "source": "baselines/dtm/repro/eval/__init__.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/eval/datasets.py",
+  "source": "baselines/dtm/repro/eval/datasets.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/eval/eval.py",
+  "source": "baselines/dtm/repro/eval/eval.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/eval/generate.py",
+  "source": "baselines/dtm/repro/eval/generate.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/eval/parser_json.py",
+  "source": "baselines/dtm/repro/eval/parser_json.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/requirements.txt",
+  "source": "baselines/dtm/repro/requirements.txt",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/scripts/build_countdown_snapshot.py",
+  "source": "baselines/dtm/repro/scripts/build_countdown_snapshot.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/scripts/eval.sbatch",
+  "source": "baselines/dtm/repro/scripts/eval.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/scripts/train_countdown.sbatch",
+  "source": "baselines/dtm/repro/scripts/train_countdown.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/repro/scripts/train_sudoku.sbatch",
+  "source": "baselines/dtm/repro/scripts/train_sudoku.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/tests/cpu_e2e_resume.py",
+  "source": "baselines/dtm/tests/cpu_e2e_resume.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [
+     "root = a . root or os . path . join ( os . environ . get ( \"SCRATCH\" , \"/tmp\" ) , \"lfpo\" , \"dtm_cpu_e2e\" , a . task )"
+    ],
+    "add": [
+     "root = a . root or os . path . join ( os . environ . get ( \"PACT_WORK_DIR\" , os . path . join ( os . path . dirname ( os . path . abspath ( __file__ ) ) , \"..\" , \"..\" , \"..\" , \"data\" ) ) , \"dtm_cpu_e2e\" , a . task )"
+    ]
+   },
+   {
+    "id": "B4",
+    "remove": [],
+    "add": [
+     "\"\"\"CPU end-to-end test of DTM training + mid-phase resume, on a tiny LLaDA built from the pinned modeling_llada.py. Runs the real (unmodified) DTMModule / repro DTMResumableModule, DTMDeadline, DTMParamSyncGuard and Lightning's DDP (2 processes, gloo, CPU, float32, deterministic), on real PACT rows and real PACT rewards, with a tiny schedule: steps_per_h P=6, refresh every R=2 steps (1 of 4 prompts), 2 completions/prompt, micro-batch 2 x grad_accum 2, completion 32 tokens / block 16 / 4 diffusion steps, EMA on, BASELINE_TEST_ROWS=10 rows so the prompt counter wraps around the dataset (an epoch boundary) several times. venv_dtm (CPU): python cpu_e2e_resume.py --task gsm8k --root <dir> python cpu_e2e_resume.py --task countdown --root <dir> --hydra max_prompt_length=190 (official YAML) Scenarios (each one DDP launch per segment): up upstream DTMModule, N steps, no repro callbacks, upstream's dummy loader full_ul DTMResumableModule + DTMDeadline + guards, upstream's loader -> must equal `up` BITWISE (subclass changes no math) full as full_ul with train.py's loader (D12-RNG: own generator) -> the reference for the resume scenarios (full, grad, stop<k>: each rank also advances its RNG by rank+1 draws after setup, so the ranks' streams differ and only a per-rank RNG restore can reproduce them; each rank's sidecar must carry its own rank and state) grad as `full`, plus a hand-averaged-gradient check on every optimizer step (DDP all-reduce vs mean of local grads) stop<k> stop at global step k (deadline save), resume from the saved checkpoint to N -> must equal `full` BITWISE k=4: a refresh step; k=6: a phase-boundary step (rebuild deferred to the next step); k=9: an ordinary step. Compared state at the end: student / teacher adapters, EMA shadow, AdamW moments, buffer + rewards on each rank, prompt counter, buffer_update_counter, a, h, LR-schedule position, global RNG fingerprint. \"\"\""
+    ],
+    "remove_sha256": [
+     "sha256:b3d1fba22d90cd2272974d6c9f51c319523637308a1e138f88e8e38f0439e311"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dtm/tests/dryrun_budget_dtm.py",
+  "source": "baselines/dtm/tests/dryrun_budget_dtm.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [
+     "DATA = os . environ . get ( \"BASELINE_DATA_DIR\" , os . path . join ( os . environ . get ( \"PACT_WORK_DIR\" , os . path . join ( os . path . dirname ( os . path . abspath ( __file__ ) ) , \"..\" , \"..\" , \"..\" , \"data\" ) ) , \"baseline_data\" ) )"
+    ],
+    "remove_sha256": [
+     "sha256:4312a8b561763034e45ac53e029217e5b6dbcb1ed6e3332b636d4c0a55f1d4d9"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "out = subprocess . check_output ( [ \"bash\" , \"-c\" , f\"\"\"source {B}/dtm/configs/{task}.sh; printf '%s\\\\n' \"${{HYDRA_OVERRIDES[@]}}\"; echo \"@@ $CONFIG_NAME $MAX_STEPS $CKPT_FREQ $NODES $GPUS_PER_NODE $OFFICIAL_GPUS\" \"\"\" ] ) . decode ( )"
+    ],
+    "add": [
+     "out = subprocess . check_output ( [ \"bash\" , \"-c\" , f\"\"\"source {B}/dtm/configs/{task}.sh; printf '%s\\\\n' \"${{HYDRA_OVERRIDES[@]}}\"; echo \"@@ $CONFIG_NAME $MAX_STEPS $CKPT_FREQ ${{NNODES:-1}} ${{NPROC_PER_NODE:-8}} $OFFICIAL_GPUS\" \"\"\" ] ) . decode ( )"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dtm/tests/parity_dtm.py",
+  "source": "baselines/dtm/tests/parity_dtm.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [
+     "OUT = os . path . join ( os . environ . get ( \"PACT_WORK_DIR\" , os . path . join ( os . path . dirname ( os . path . abspath ( __file__ ) ) , \"..\" , \"..\" , \"..\" , \"data\" ) ) , \"baseline_data\" )"
+    ],
+    "remove_sha256": [
+     "sha256:5d11c5684752f6b00a3d996983c6e3029695fcf86fa8613ed6be4ad05dc3e9c6"
+    ]
+   },
+   {
+    "id": "B2",
+    "remove": [
+     "spec = importlib . util . spec_from_file_location ( \"pact_rewards\" , os . path . join ( COMMON , \"tasklayer_fir\" , \"agrpo\" , \"rewards.py\" ) )"
+    ],
+    "add": [
+     "spec = importlib . util . spec_from_file_location ( \"pact_rewards\" , os . path . join ( COMMON , \"..\" , \"..\" , \"pact\" , \"rewards.py\" ) )"
+    ]
+   },
+   {
+    "id": "B4",
+    "remove": [
+     "\"\"\"Reward parity for DTM on >= 2,000 real completions per task, through DTM's OWN reward call path. main venv (PACT): python parity_dtm.py --mode ref --task {gsm8k,math,countdown,sudoku} -> $OUT/parity_dtm_ref_<task>.json venv_dtm: python parity_dtm.py --mode dtm --task ... -> compares, exits 1 on mismatch Fixture: PACT's own eval completions for the task (untuned base + PACT checkpoints spanning training) plus the adversarial strings of common/tests/parity_prompts_rewards.py; kwargs parsed from each eval prompt by that script's fixture(). ref: PACT's reward components (common/tasklayer_fir/agrpo/rewards.py) called directly, raw values. dtm: the reward functions train.py hands to DTMModule (tasklayer.reward_functions(task, \"dtm\", none_to_nan=True), with the MATH maximum registered by importing dtm.train), called exactly as lightning_module._update_buffer (:650-666) calls them: one prompt row per completion carrying EVERY non-prompt column of a training row (columns from <task>_train.meta.json; columns the eval fixture does not determine are filled with a training row's values), completions in TRL conversational form, then torch.tensor(scores).clamp(min=0) per component and nansum over components (_tm_step). Checks: per component, value == factor x PACT value exactly (None -> NaN); and the summed DTM reward equals sum_c max(0, factor x PACT_c) with NaN components dropped (documents the official clamp on PACT's negative Countdown format). Prompt-token parity (DTM's tokenization path vs PACT's apply_chat_template on every training row) is common/tests/parity_prompts_rewards.py --mode dtm, run for all four tasks (MATH via --register-math here). \"\"\""
+    ],
+    "add": [
+     "\"\"\"Reward parity for DTM on >= 2,000 real completions per task, through DTM's OWN reward call path. main venv (PACT): python parity_dtm.py --mode ref --task {gsm8k,math,countdown,sudoku} -> $OUT/parity_dtm_ref_<task>.json venv_dtm: python parity_dtm.py --mode dtm --task ... -> compares, exits 1 on mismatch Fixture: PACT's own eval completions for the task (untuned base + PACT checkpoints spanning training) plus the adversarial strings of common/tests/parity_prompts_rewards.py; kwargs parsed from each eval prompt by that script's fixture(). ref: PACT's reward components (pact/rewards.py) called directly, raw values. dtm: the reward functions train.py hands to DTMModule (tasklayer.reward_functions(task, \"dtm\", none_to_nan=True), with the MATH maximum registered by importing dtm.train), called exactly as lightning_module._update_buffer (:650-666) calls them: one prompt row per completion carrying EVERY non-prompt column of a training row (columns from <task>_train.meta.json; columns the eval fixture does not determine are filled with a training row's values), completions in TRL conversational form, then torch.tensor(scores).clamp(min=0) per component and nansum over components (_tm_step). Checks: per component, value == factor x PACT value exactly (None -> NaN); and the summed DTM reward equals sum_c max(0, factor x PACT_c) with NaN components dropped (documents the official clamp on PACT's negative Countdown format). Prompt-token parity (DTM's tokenization path vs PACT's apply_chat_template on every training row) is common/tests/parity_prompts_rewards.py --mode dtm, run for all four tasks (MATH via --register-math here). \"\"\""
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dtm/tests/test_buffer_covers_batch.py",
+  "source": "baselines/dtm/tests/test_buffer_covers_batch.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B9",
+    "remove": [
+     "txt = open ( os . path . join ( B , \"common\" , \"launch\" , \"resume_test_dtm.sbatch\" ) ) . read ( )",
+     "m = re . search ( r\"^TEST_OVR=\\((.*?)\\)\" , txt , re . S | re . M )",
+     "assert m , \"TEST_OVR not found in resume_test_dtm.sbatch\"",
+     "return shlex . split ( m . group ( 1 ) )"
+    ],
+    "add": [
+     "return [ 'tm.steps_per_h=20' , 'tm.buffer_refresh_steps=10' , 'tm.num_buffer_prompts=8' , 'tm.num_buffer_refresh=2' , 'tm.grad_accum_steps=2' , 'ckpt_freq=10' , 'metrics_log_every=1' ]"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dtm/tests/test_export_ckpts.py",
+  "source": "baselines/dtm/tests/test_export_ckpts.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/dtm/tools/export_eval_ckpts.py",
+  "source": "baselines/dtm/tools/export_eval_ckpts.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "\"\"\"[BASELINE-REPRO] Turn a DTM run's eval-cadence Lightning checkpoints into the checkpoint-<global_step>/ PEFT directories that PACT's eval chain (jobs/eval_ckpts_2node_fir.sh -> agrpo/eval.py) scans for, and prune what is no longer needed. CPU only. python export_eval_ckpts.py --ckpts <run>/ckpts --out <run> [--prune] [--keep-resume 2] * eval checkpoints = ModelCheckpoint files (`checkpoint-<a>-<counter>[-vN].ckpt`, every ckpt_freq optimizer steps; the name is not unique across a resume, so the global_step stored inside each file is what is used): student adapter under `model_adapter.*` -> <out>/checkpoint-<global_step>/ via common/ckpt_to_peft_dtm.py (adapter_config.json + adapter_model.safetensors + DTM_CKPT_SOURCE.json). If a crashed chunk was re-run, the newest file for a step wins. * <run>/export-final (train.py D7-EXPORT, written when the run completes) is copied to checkpoint-<its global_step> when no eval checkpoint exists for that step (Sudoku ends at a_end, step 5120, which is not a multiple of ckpt_freq). * --prune: delete each eval .ckpt once its PEFT directory is written and re-read; keep only the newest --keep-resume deadline resume checkpoints (dtm-resume-step*.ckpt + their per-rank sidecars). Phase-boundary checkpoints and last.ckpt are never deleted. \"\"\""
+    ],
+    "add": [
+     "\"\"\"[BASELINE-REPRO] Turn a DTM run's eval-cadence Lightning checkpoints into the checkpoint-<global_step>/ PEFT directories that PACT's evaluation (scripts/eval_checkpoints.sh -> pact/eval.py) scans for, and prune what is no longer needed. CPU only. python export_eval_ckpts.py --ckpts <run>/ckpts --out <run> [--prune] [--keep-resume 2] * eval checkpoints = ModelCheckpoint files (`checkpoint-<a>-<counter>[-vN].ckpt`, every ckpt_freq optimizer steps; the name is not unique across a resume, so the global_step stored inside each file is what is used): student adapter under `model_adapter.*` -> <out>/checkpoint-<global_step>/ via common/ckpt_to_peft_dtm.py (adapter_config.json + adapter_model.safetensors + DTM_CKPT_SOURCE.json). If a crashed chunk was re-run, the newest file for a step wins. * <run>/export-final (train.py D7-EXPORT, written when the run completes) is copied to checkpoint-<its global_step> when no eval checkpoint exists for that step (Sudoku ends at a_end, step 5120, which is not a multiple of ckpt_freq). * --prune: delete each eval .ckpt once its PEFT directory is written and re-read; keep only the newest --keep-resume deadline resume checkpoints (dtm-resume-step*.ckpt + their per-rank sidecars). Phase-boundary checkpoints and last.ckpt are never deleted. \"\"\""
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/dtm/tools/materialize_math_dtm768.py",
+  "source": "baselines/dtm/tools/materialize_math_dtm768.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [
+     "DATA = os . environ . get ( \"BASELINE_DATA_DIR\" , os . path . join ( HERE , \"..\" , \"..\" , \"..\" , \"data\" , \"baseline_data\" ) )"
+    ],
+    "remove_sha256": [
+     "sha256:4312a8b561763034e45ac53e029217e5b6dbcb1ed6e3332b636d4c0a55f1d4d9"
+    ]
+   },
+   {
+    "id": "B4",
+    "remove": [],
+    "add": [
+     "\"\"\"[BASELINE-REPRO] D1b-MATH768 (user 2026-10-09): DTM's MATH rows = PACT's MATH rows minus the prompts longer than 768 tokens. DTM left-pads every prompt to max_prompt_length with no attention mask (D-PAD), so PACT's single 1,927-token MATH prompt would pad all 7,496 prompts to 1,927 (mean pad ~1,757) and make a buffer build longer than a 2 h chunk. The user decided to drop the long tail for DTM only. The shared $DATA/math_train.jsonl is untouched; this writes a separate file: $DATA/math_dtm768_train.jsonl PACT's rows in PACT's order, minus every row whose prompt is > 768 tokens $DATA/math_dtm768_train.meta.json num_rows, jsonl_sha256 (what common/tasklayer.load_train_rows checks), source sha256, threshold, dropped row indices, token stats under DTM's own tokenization Token count = DTM's: apply_chat_template(tokenize=False, add_generation_prompt=True) then tok(add_special_tokens=False) (lightning_module._prepare_prompts), identical to PACT's ids on every row (parity_prompts_rewards.py --mode dtm). DTM stack: python baselines/dtm/tools/materialize_math_dtm768.py [--max-tokens 768] (after materialize_data.py --task math) \"\"\""
+    ],
+    "remove_sha256": [
+     "sha256:d9748ce03baba0ca837d4419555674c2c15893830399ba7a26d4eb3cc9be81a6"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/mapg/BUDGET.md",
+  "source": "baselines/mapg/BUDGET.md",
+  "rename": false,
+  "mode": "launch",
+  "kind": "doc (cleaned of cluster/job/account detail)"
+ },
+ {
+  "release": "baselines/mapg/DEVIATIONS.md",
+  "source": "baselines/mapg/DEVIATIONS.md",
+  "rename": false,
+  "mode": "launch",
+  "kind": "doc (cleaned of cluster/job/account detail)"
+ },
+ {
+  "release": "baselines/mapg/RECIPE.md",
+  "source": "baselines/mapg/RECIPE.md",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/UPSTREAM.json",
+  "source": "baselines/mapg/upstream/UPSTREAM.json",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/configs/countdown.sh",
+  "source": "baselines/mapg/configs/countdown.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_countdown.yaml # PACT's eval config for this task (smoke eval + eval chain)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_countdown.yaml",
+     "ACT_CKPT= # D9: probe verdict"
+    ],
+    "remove_sha256": [
+     "sha256:0c203d0559feadaefe71e36b24126504f9a5993dbd71798d92022e72daa693cc"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh # relative to baselines/ (venv_d1: MAPG's env.yml pins = venv_d1's, see RECIPE.md)",
+     "PROBE_VERDICT=521227:off # D9: <probe job id>:<off|whole_layer>"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ],
+    "remove_sha256": [
+     "sha256:01768a8e11623c19abaeb5cd393896d550ea799e285339cdf3e925a7ad7e514f"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/mapg/configs/gsm8k.sh",
+  "source": "baselines/mapg/configs/gsm8k.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_gsm8k.yaml # PACT's eval config for this task (smoke eval + eval chain)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_gsm8k.yaml",
+     "ACT_CKPT= # D9: probe verdict"
+    ],
+    "remove_sha256": [
+     "sha256:95ba0533fb390ec5f437bddc298ecd595cd17aef4dff0ed8b0c47e2972b85d78"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh # relative to baselines/ (venv_d1: MAPG's env.yml pins = venv_d1's, see RECIPE.md)",
+     "PROBE_VERDICT=22961751:off # D9: <probe job id>:<off|whole_layer>"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ],
+    "remove_sha256": [
+     "sha256:01768a8e11623c19abaeb5cd393896d550ea799e285339cdf3e925a7ad7e514f"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/mapg/configs/math.sh",
+  "source": "baselines/mapg/configs/math.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_math500.yaml # PACT's eval config for this task (smoke eval + eval chain)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_math500.yaml",
+     "ACT_CKPT=whole_layer # D9: probe verdict"
+    ],
+    "remove_sha256": [
+     "sha256:8335bfec2e303e9c2c9f7e625b8ce81964dd5a7ced011357d52269bc3c1f5337"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh # relative to baselines/ (venv_d1: MAPG's env.yml pins = venv_d1's, see RECIPE.md)",
+     "PROBE_VERDICT=22961754:whole_layer # D9: <probe job id>:<off|whole_layer>"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ],
+    "remove_sha256": [
+     "sha256:01768a8e11623c19abaeb5cd393896d550ea799e285339cdf3e925a7ad7e514f"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/mapg/configs/sudoku.sh",
+  "source": "baselines/mapg/configs/sudoku.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_sudoku.yaml # PACT's eval config for this task (smoke eval + eval chain)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_sudoku.yaml",
+     "ACT_CKPT=whole_layer # D9: probe verdict"
+    ],
+    "remove_sha256": [
+     "sha256:cfdfba690f25dc8865e9dbd27c5777d4c4ab30cbca48afbb309617512b8d1bec"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh # relative to baselines/ (venv_d1: MAPG's env.yml pins = venv_d1's, see RECIPE.md)",
+     "PROBE_VERDICT=22961772:whole_layer # D9: <probe job id>:<off|whole_layer>"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ],
+    "remove_sha256": [
+     "sha256:01768a8e11623c19abaeb5cd393896d550ea799e285339cdf3e925a7ad7e514f"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/mapg/repro.patch",
+  "source": "baselines/mapg/repro.patch",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B8",
+    "remove": [],
+    "add": [
+     "+# [BASELINE-REPRO] D-LAUNCH: script entry for the shared launcher (baselines/run_baseline.sh takes a script path)."
+    ],
+    "remove_sha256": [
+     "sha256:5395679e03e949a411a8ad6b13b16c43df1fce6a9039fed6b6583f6868b4191f"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/mapg/repro/.gitignore",
+  "source": "baselines/mapg/repro/.gitignore",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/LICENSE",
+  "source": "baselines/mapg/repro/LICENSE",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/README.md",
+  "source": "baselines/mapg/repro/README.md",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/env.yml",
+  "source": "baselines/mapg/repro/env.yml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/eval/eval.py",
+  "source": "baselines/mapg/repro/eval/eval.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/eval/generate.py",
+  "source": "baselines/mapg/repro/eval/generate.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/eval/gsm8k.py",
+  "source": "baselines/mapg/repro/eval/gsm8k.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/eval/math500.py",
+  "source": "baselines/mapg/repro/eval/math500.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/eval/parse_and_get_acc.py",
+  "source": "baselines/mapg/repro/eval/parse_and_get_acc.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/eval/parser_helper.py",
+  "source": "baselines/mapg/repro/eval/parser_helper.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/eval/parsers.py",
+  "source": "baselines/mapg/repro/eval/parsers.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/map/config.py",
+  "source": "baselines/mapg/repro/map/config.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/map/configs/accelerate.yaml",
+  "source": "baselines/mapg/repro/map/configs/accelerate.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/map/configs/gsm8k.yaml",
+  "source": "baselines/mapg/repro/map/configs/gsm8k.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/map/configs/math.yaml",
+  "source": "baselines/mapg/repro/map/configs/math.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/map/data_utils.py",
+  "source": "baselines/mapg/repro/map/data_utils.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/map/math500_utils.py",
+  "source": "baselines/mapg/repro/map/math500_utils.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/map/policy_losses.py",
+  "source": "baselines/mapg/repro/map/policy_losses.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/map/position_likelihood.py",
+  "source": "baselines/mapg/repro/map/position_likelihood.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/map/reward_func.py",
+  "source": "baselines/mapg/repro/map/reward_func.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/map/train.py",
+  "source": "baselines/mapg/repro/map/train.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/map/trainer.py",
+  "source": "baselines/mapg/repro/map/trainer.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/mapg_train.py",
+  "source": "baselines/mapg/repro/mapg_train.py",
+  "rename": false,
+  "mode": "code",
+  "allow": []
+ },
+ {
+  "release": "baselines/mapg/repro/scripts/eval_gsm8k.sh",
+  "source": "baselines/mapg/repro/scripts/eval_gsm8k.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/scripts/eval_math.sh",
+  "source": "baselines/mapg/repro/scripts/eval_math.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/scripts/train_gsm8k.sh",
+  "source": "baselines/mapg/repro/scripts/train_gsm8k.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/scripts/train_math.sh",
+  "source": "baselines/mapg/repro/scripts/train_math.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/repro/tests/test_trainer.py",
+  "source": "baselines/mapg/repro/tests/test_trainer.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/tests/_tiny_eval_load.py",
+  "source": "baselines/mapg/tests/_tiny_eval_load.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/tests/_tiny_mapg_run.py",
+  "source": "baselines/mapg/tests/_tiny_mapg_run.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [
+     "DATA = os . environ . get ( \"BASELINE_DATA_DIR\" , os . path . join ( os . environ . get ( \"PACT_WORK_DIR\" , os . path . join ( os . path . dirname ( os . path . abspath ( __file__ ) ) , \"..\" , \"..\" , \"..\" , \"data\" ) ) , \"baseline_data\" ) )"
+    ],
+    "remove_sha256": [
+     "sha256:4312a8b561763034e45ac53e029217e5b6dbcb1ed6e3332b636d4c0a55f1d4d9"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/mapg/tests/test_mapg_dryrun.py",
+  "source": "baselines/mapg/tests/test_mapg_dryrun.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [
+     "DATA = os . environ . get ( \"BASELINE_DATA_DIR\" , os . path . join ( os . environ . get ( \"PACT_WORK_DIR\" , os . path . join ( os . path . dirname ( os . path . abspath ( __file__ ) ) , \"..\" , \"..\" , \"..\" , \"data\" ) ) , \"baseline_data\" ) )"
+    ],
+    "remove_sha256": [
+     "sha256:4312a8b561763034e45ac53e029217e5b6dbcb1ed6e3332b636d4c0a55f1d4d9"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "nproc = int ( meta [ \"NODES\" ] ) * 4"
+    ],
+    "add": [
+     "nproc = int ( meta [ \"OFFICIAL_GPUS\" ] )"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/mapg/tests/test_mapg_entry.py",
+  "source": "baselines/mapg/tests/test_mapg_entry.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/tests/test_mapg_parity.py",
+  "source": "baselines/mapg/tests/test_mapg_parity.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [
+     "OUT = os . environ . get ( \"BASELINE_DATA_DIR\" , os . path . join ( os . environ . get ( \"PACT_WORK_DIR\" , os . path . join ( os . path . dirname ( os . path . abspath ( __file__ ) ) , \"..\" , \"..\" , \"..\" , \"data\" ) ) , \"baseline_data\" ) )",
+     "RES = os . path . join ( os . environ . get ( \"PACT_WORK_DIR\" , os . path . join ( os . path . dirname ( os . path . abspath ( __file__ ) ) , \"..\" , \"..\" , \"..\" , \"data\" ) ) , \"results\" )"
+    ],
+    "remove_sha256": [
+     "sha256:b946d21c2e17f86de2c180d14bb354832925a3867cc560f5db5c219c89050ed8",
+     "sha256:8ceacd35dbb0c733ead0a71c967a373225e23741b129a2f66646bb983553ef2f"
+    ]
+   },
+   {
+    "id": "B2",
+    "remove": [
+     "spec = importlib . util . spec_from_file_location ( \"pact_rewards\" , os . path . join ( COMMON , \"tasklayer_fir\" , \"agrpo\" , \"rewards.py\" ) )"
+    ],
+    "add": [
+     "spec = importlib . util . spec_from_file_location ( \"pact_rewards\" , os . path . join ( COMMON , \"..\" , \"..\" , \"pact\" , \"rewards.py\" ) )"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/mapg/tests/test_mapg_promptlen.py",
+  "source": "baselines/mapg/tests/test_mapg_promptlen.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [
+     "DATA = os . environ . get ( \"BASELINE_DATA_DIR\" , os . path . join ( os . environ . get ( \"PACT_WORK_DIR\" , os . path . join ( os . path . dirname ( os . path . abspath ( __file__ ) ) , \"..\" , \"..\" , \"..\" , \"data\" ) ) , \"baseline_data\" ) )"
+    ],
+    "remove_sha256": [
+     "sha256:4312a8b561763034e45ac53e029217e5b6dbcb1ed6e3332b636d4c0a55f1d4d9"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/mapg/tests/test_mapg_rounds.py",
+  "source": "baselines/mapg/tests/test_mapg_rounds.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [
+     "DATA = os . environ . get ( \"BASELINE_DATA_DIR\" , os . path . join ( os . environ . get ( \"PACT_WORK_DIR\" , os . path . join ( os . path . dirname ( os . path . abspath ( __file__ ) ) , \"..\" , \"..\" , \"..\" , \"data\" ) ) , \"baseline_data\" ) )"
+    ],
+    "remove_sha256": [
+     "sha256:4312a8b561763034e45ac53e029217e5b6dbcb1ed6e3332b636d4c0a55f1d4d9"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/mapg/tests/test_mapg_sampler_epochs.py",
+  "source": "baselines/mapg/tests/test_mapg_sampler_epochs.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/mapg/tests/test_mapg_tiny.py",
+  "source": "baselines/mapg/tests/test_mapg_tiny.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [],
+    "remove_sha256": [
+     "sha256:da25ad6213a66dba90158f7dbe62118860ba243cb73fb0ceb6f2c796908df0ff"
+    ]
+   },
+   {
+    "id": "B4",
+    "remove": [],
+    "add": [
+     "\"\"\"CPU tests on a tiny 2-layer LLaDA from the pinned modeling_llada.py (venv_d1; one step in PACT's main venv). python test_mapg_tiny.py <workdir> 1 LOSS PARITY upstream vs repro: the same rollout (generate + _generate_and_score_completions) and the same compute_loss / backward through each tree's own map/config.py + map/trainer.py -> inputs, loss and every LoRA gradient bitwise equal. (trainer.py, policy_losses.py, position_likelihood.py are also checked byte-identical.) 2 GRAD SYNC torchrun 2 x gloo, per-device 1, G=2 (each group spans both ranks, as in the research runs): DDP-averaged gradients == (g_rank0 + g_rank1) / 2 from single-process replays of each rank's inputs, bitwise; both ranks identical; every LoRA tensor's .grad is populated on every rank (no rank-local graph cut). Run twice: with the official clips (a sequence whose GSPO ratio leaves the 3e-4/4e-4 band legitimately has zero gradient: the no-grad old log-probs are taken in train mode, LoRA dropout active, as in the real Trainer) and without clipping (both ranks nonzero, so the average is a real two-term average). 3 EVAL LOAD the adapter written by PeftModel.save_pretrained (what HF Trainer._save writes) loads in PACT's main venv with agrpo/eval.py's call PeftModel.from_pretrained and reproduces the training venv's logits. \"\"\""
+    ],
+    "remove_sha256": [
+     "sha256:3fbe4500ac2800ed79a5f604148445f2787be10b77d429bc821b7efb225b9251"
+    ]
+   },
+   {
+    "id": "B7",
+    "remove": [
+     "sh ( f\"source {main_env} >/dev/null 2>&1 && cd {HERE} && python _tiny_eval_load.py {w}/re\" )"
+    ],
+    "add": [
+     "main_env = os . environ . get ( \"PACT_ENV_ACTIVATE\" , \"\" )",
+     "sh ( ( f\"source {main_env} >/dev/null 2>&1 && \" if main_env else \"\" ) + f\"cd {HERE} && python _tiny_eval_load.py {w}/re\" )"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/requirements-d1.txt",
+  "source": "(new file)",
+  "rename": false,
+  "mode": "launch"
+ },
+ {
+  "release": "baselines/requirements-dtm.txt",
+  "source": "(new file)",
+  "rename": false,
+  "mode": "launch"
+ },
+ {
+  "release": "baselines/rspo/BUDGET.md",
+  "source": "baselines/rspo/BUDGET.md",
+  "rename": false,
+  "mode": "launch",
+  "kind": "doc (cleaned of cluster/job/account detail)"
+ },
+ {
+  "release": "baselines/rspo/DEVIATIONS.md",
+  "source": "baselines/rspo/DEVIATIONS.md",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/RECIPE.md",
+  "source": "baselines/rspo/RECIPE.md",
+  "rename": false,
+  "mode": "launch",
+  "kind": "doc (cleaned of cluster/job/account detail)"
+ },
+ {
+  "release": "baselines/rspo/SPEC.md",
+  "source": "baselines/rspo/SPEC.md",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/UPSTREAM.json",
+  "source": "(new file)",
+  "rename": false,
+  "mode": "launch"
+ },
+ {
+  "release": "baselines/rspo/configs/countdown.sh",
+  "source": "baselines/rspo/configs/countdown.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_countdown.yaml # PACT's eval config for this task (smoke eval + eval chain)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_countdown.yaml",
+     "ACT_CKPT= # D9: probe verdict"
+    ],
+    "remove_sha256": [
+     "sha256:88e37bd053d83ccce0344f4cfc890bbb36677f87c391bdf8312205012545e6e8"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh # relative to baselines/ (d1 stack, venv_d1)",
+     "PROBE_VERDICT=22961732:off # D9: <probe job id>:<off|whole_layer>"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ],
+    "remove_sha256": [
+     "sha256:42a667d7661e766dc06fdd494395e27cdb33bbaac2b0061b4579570171d2e53a"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/rspo/configs/gsm8k.sh",
+  "source": "baselines/rspo/configs/gsm8k.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [],
+    "add": [
+     "ACT_CKPT= # D9: probe verdict"
+    ],
+    "remove_sha256": [
+     "sha256:69e86d02f7045513fed35243c9c7b31cc39e10ae5cb5cccd2bc56d866e854f73"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh # relative to baselines/ (d1 stack, venv_d1)",
+     "PROBE_VERDICT=22961726:off # D9: <probe job id>:<off|whole_layer>"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ],
+    "remove_sha256": [
+     "sha256:42a667d7661e766dc06fdd494395e27cdb33bbaac2b0061b4579570171d2e53a"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/rspo/configs/math.sh",
+  "source": "baselines/rspo/configs/math.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_math500.yaml # PACT's eval config for this task (smoke eval + eval chain)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_math500.yaml",
+     "ACT_CKPT=whole_layer # D9: probe verdict"
+    ],
+    "remove_sha256": [
+     "sha256:a6070d9e96f1559d27b752f12299eb521f3755a65781b0c797ffeaf13850c179"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh # relative to baselines/ (d1 stack, venv_d1)",
+     "PROBE_VERDICT=22961729:whole_layer # D9: <probe job id>:<off|whole_layer>"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ],
+    "remove_sha256": [
+     "sha256:42a667d7661e766dc06fdd494395e27cdb33bbaac2b0061b4579570171d2e53a"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/rspo/configs/sudoku.sh",
+  "source": "baselines/rspo/configs/sudoku.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_sudoku.yaml # PACT's eval config for this task (smoke eval + eval chain)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_sudoku.yaml",
+     "ACT_CKPT=whole_layer # D9: probe verdict"
+    ],
+    "remove_sha256": [
+     "sha256:b8e970655e931538dd7e3e3fbc60927d09cbf3644db9d6936b7f807990e1b566"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh # relative to baselines/ (d1 stack, venv_d1)",
+     "PROBE_VERDICT=22961735:whole_layer # D9: <probe job id>:<off|whole_layer>"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ],
+    "remove_sha256": [
+     "sha256:42a667d7661e766dc06fdd494395e27cdb33bbaac2b0061b4579570171d2e53a"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/rspo/repro.patch",
+  "source": "baselines/rspo/repro.patch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/LICENSE",
+  "source": "baselines/rspo/repro/LICENSE",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/README.md",
+  "source": "baselines/rspo/repro/README.md",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/SFT/ddp_config.yaml",
+  "source": "baselines/rspo/repro/SFT/ddp_config.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/SFT/sft_train.py",
+  "source": "baselines/rspo/repro/SFT/sft_train.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/SFT/sft_trainer.py",
+  "source": "baselines/rspo/repro/SFT/sft_trainer.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/dataset/4x4_test_sudoku.csv",
+  "source": "baselines/rspo/repro/dataset/4x4_test_sudoku.csv",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/dataset/countdown_cd3_test.jsonl",
+  "source": "baselines/rspo/repro/dataset/countdown_cd3_test.jsonl",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/accelerate.yaml",
+  "source": "baselines/rspo/repro/diffu-grpo/accelerate.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/data_utils.py",
+  "source": "baselines/rspo/repro/diffu-grpo/data_utils.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/diffu_grpo_config.py",
+  "source": "baselines/rspo/repro/diffu-grpo/diffu_grpo_config.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/diffu_grpo_train.py",
+  "source": "baselines/rspo/repro/diffu-grpo/diffu_grpo_train.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/diffu_grpo_trainer.py",
+  "source": "baselines/rspo/repro/diffu-grpo/diffu_grpo_trainer.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/math500_utils.py",
+  "source": "baselines/rspo/repro/diffu-grpo/math500_utils.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/reward_func.py",
+  "source": "baselines/rspo/repro/diffu-grpo/reward_func.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/rspo_config.py",
+  "source": "baselines/rspo/repro/diffu-grpo/rspo_config.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/rspo_tasklayer.py",
+  "source": "baselines/rspo/repro/diffu-grpo/rspo_tasklayer.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/rspo_train.py",
+  "source": "baselines/rspo/repro/diffu-grpo/rspo_train.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/rspo_trainer.py",
+  "source": "baselines/rspo/repro/diffu-grpo/rspo_trainer.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/run.sh",
+  "source": "baselines/rspo/repro/diffu-grpo/run.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/slurm_scripts/accelerate_a100.yaml",
+  "source": "baselines/rspo/repro/diffu-grpo/slurm_scripts/accelerate_a100.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/slurm_scripts/code_base.sbatch",
+  "source": "baselines/rspo/repro/diffu-grpo/slurm_scripts/code_base.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/slurm_scripts/countdown_base.sbatch",
+  "source": "baselines/rspo/repro/diffu-grpo/slurm_scripts/countdown_base.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/slurm_scripts/countdown_sft.sbatch",
+  "source": "baselines/rspo/repro/diffu-grpo/slurm_scripts/countdown_sft.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/slurm_scripts/gsm_base.sbatch",
+  "source": "baselines/rspo/repro/diffu-grpo/slurm_scripts/gsm_base.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/slurm_scripts/gsm_sft.sbatch",
+  "source": "baselines/rspo/repro/diffu-grpo/slurm_scripts/gsm_sft.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/slurm_scripts/math_base.sbatch",
+  "source": "baselines/rspo/repro/diffu-grpo/slurm_scripts/math_base.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/slurm_scripts/math_sft.sbatch",
+  "source": "baselines/rspo/repro/diffu-grpo/slurm_scripts/math_sft.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/slurm_scripts/sudoku_base.sbatch",
+  "source": "baselines/rspo/repro/diffu-grpo/slurm_scripts/sudoku_base.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/slurm_scripts/sudoku_sft.sbatch",
+  "source": "baselines/rspo/repro/diffu-grpo/slurm_scripts/sudoku_sft.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/diffu-grpo/slurm_scripts/train.yaml",
+  "source": "baselines/rspo/repro/diffu-grpo/slurm_scripts/train.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/env.yml",
+  "source": "baselines/rspo/repro/env.yml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/eval/countdown.py",
+  "source": "baselines/rspo/repro/eval/countdown.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/eval/eval.py",
+  "source": "baselines/rspo/repro/eval/eval.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/eval/generate.py",
+  "source": "baselines/rspo/repro/eval/generate.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/eval/gsm8k.py",
+  "source": "baselines/rspo/repro/eval/gsm8k.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/eval/human_eval.py",
+  "source": "baselines/rspo/repro/eval/human_eval.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/eval/math500.py",
+  "source": "baselines/rspo/repro/eval/math500.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/eval/mbpp.py",
+  "source": "baselines/rspo/repro/eval/mbpp.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/eval/parse_and_get_acc.py",
+  "source": "baselines/rspo/repro/eval/parse_and_get_acc.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/eval/parser_helper.py",
+  "source": "baselines/rspo/repro/eval/parser_helper.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/eval/parser_json.py",
+  "source": "baselines/rspo/repro/eval/parser_json.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/eval/parsers.py",
+  "source": "baselines/rspo/repro/eval/parsers.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/eval/run_eval.sh",
+  "source": "baselines/rspo/repro/eval/run_eval.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/repro/eval/sudoku.py",
+  "source": "baselines/rspo/repro/eval/sudoku.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/tests/check_grad_sync_rspo.py",
+  "source": "baselines/rspo/tests/check_grad_sync_rspo.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/tests/check_toy.py",
+  "source": "baselines/rspo/tests/check_toy.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/tests/dryrun_resolve_rspo.py",
+  "source": "baselines/rspo/tests/dryrun_resolve_rspo.py",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [
+     "DATA_DIR = os . environ . get ( \"BASELINE_DATA_DIR\" , os . path . join ( os . environ . get ( \"PACT_WORK_DIR\" , os . path . join ( os . path . dirname ( os . path . abspath ( __file__ ) ) , \"..\" , \"..\" , \"..\" , \"data\" ) ) , \"baseline_data\" ) )"
+    ],
+    "remove_sha256": [
+     "sha256:3eddc5668eb19d9e481d25f38037c3721478a014964a07eda56c6a35243c4da8"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "nproc , mu = int ( meta [ \"NODES\" ] ) * 4 , int ( meta [ \"MU\" ] )"
+    ],
+    "add": [
+     "nproc , mu = int ( meta [ \"OFFICIAL_GPUS\" ] ) , int ( meta [ \"MU\" ] )"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/rspo/tests/parity_rewards_rspo.py",
+  "source": "baselines/rspo/tests/parity_rewards_rspo.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/tests/run_all_cpu_tests.sh",
+  "source": "baselines/rspo/tests/run_all_cpu_tests.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [],
+    "add": [
+     "B=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")/../..\" && pwd)\"; T=\"$B/rspo/tests\"; O=\"$T/outputs\"; mkdir -p \"$O\""
+    ],
+    "remove_sha256": [
+     "sha256:45073ad5994d7a27b502e4504bc01ab6c0d4151d5838f63ccb715d525174e11d"
+    ]
+   },
+   {
+    "id": "B4",
+    "remove": [
+     "echo \"toy sudoku: not run (login-node SIGKILL, see STATUS.md)\""
+    ],
+    "add": [
+     "echo \"toy sudoku: not run (login-node SIGKILL, the 2-process toy run on 1,069-token prompts was killed by the login node memory limit; run run_toy_tests.sh TASK=sudoku on a larger machine)\""
+    ]
+   },
+   {
+    "id": "B7",
+    "remove": [
+     "source \"$B/common/env/activate_d1.sh\" >/dev/null 2>&1 || exit 2"
+    ],
+    "add": []
+   }
+  ]
+ },
+ {
+  "release": "baselines/rspo/tests/run_toy_tests.sh",
+  "source": "baselines/rspo/tests/run_toy_tests.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B1",
+    "remove": [
+     ": \"${SCRATCH:?}\"",
+     "W=\"$SCRATCH/lfpo/rspo_tests/toy_$TASK\"; rm -rf -- \"${W:?}\"; mkdir -p \"$W\""
+    ],
+    "add": [
+     "B=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")/../..\" && pwd)\"; T=\"$B/rspo/tests\"",
+     ": \"${PACT_WORK_DIR:=$B/../data}\"",
+     "W=\"$PACT_WORK_DIR/rspo_tests/toy_$TASK\"; rm -rf -- \"${W:?}\"; mkdir -p \"$W\""
+    ],
+    "remove_sha256": [
+     "sha256:6acc1f3bc6b2ff3440bd832d2cc34be89cfa51f548219926ff054971693935e5"
+    ]
+   },
+   {
+    "id": "B7",
+    "remove": [
+     "source \"$B/common/env/activate_d1.sh\" >/dev/null || exit 2"
+    ],
+    "add": []
+   }
+  ]
+ },
+ {
+  "release": "baselines/rspo/tests/test_rspo_equations.py",
+  "source": "baselines/rspo/tests/test_rspo_equations.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/tests/test_rspo_tiny.py",
+  "source": "baselines/rspo/tests/test_rspo_tiny.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/tests/toy_entry_rspo.py",
+  "source": "baselines/rspo/tests/toy_entry_rspo.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/rspo/tests/toy_llada.py",
+  "source": "baselines/rspo/tests/toy_llada.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/run_baseline.sh",
+  "source": "(new file)",
+  "rename": false,
+  "mode": "launch"
+ },
+ {
+  "release": "baselines/slurm_example.sbatch",
+  "source": "(new file)",
+  "rename": false,
+  "mode": "launch"
+ },
+ {
+  "release": "baselines/spg/DEVIATIONS.md",
+  "source": "baselines/spg/DEVIATIONS.md",
+  "rename": false,
+  "mode": "launch",
+  "kind": "doc (cleaned of cluster/job/account detail)"
+ },
+ {
+  "release": "baselines/spg/UPSTREAM.json",
+  "source": "baselines/spg/upstream/UPSTREAM.json",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/configs/countdown.sh",
+  "source": "baselines/spg/configs/countdown.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_countdown.yaml # PACT's eval config for this task (smoke eval + eval chain)",
+     "ACT_CKPT= # D9: probe_smoke_d1 verdict (job 59807083, 2026-09-14)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_countdown.yaml",
+     "ACT_CKPT= # D9: probe_smoke_d1 verdict"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh",
+     "NODES=2",
+     "PROBE_VERDICT=59807083:off # D9: <probe_smoke_d1 job id>:<off|whole_layer>, required by run_d1_fir.sbatch SMOKE=0"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/spg/configs/gsm8k.sh",
+  "source": "baselines/spg/configs/gsm8k.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh # relative to baselines/"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ],
+    "remove_sha256": [
+     "sha256:01768a8e11623c19abaeb5cd393896d550ea799e285339cdf3e925a7ad7e514f"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/spg/configs/math.sh",
+  "source": "baselines/spg/configs/math.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_math500.yaml # PACT's eval config for this task (smoke eval + eval chain)",
+     "ACT_CKPT=whole_layer # D9: probe_smoke_d1 verdict (job 59807082, 2026-09-14)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_math500.yaml",
+     "ACT_CKPT=whole_layer # D9: probe_smoke_d1 verdict"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh",
+     "NODES=2",
+     "PROBE_VERDICT=59807082:whole_layer # D9: <probe_smoke_d1 job id>:<off|whole_layer>, required by run_d1_fir.sbatch SMOKE=0"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/spg/configs/sudoku.sh",
+  "source": "baselines/spg/configs/sudoku.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_sudoku.yaml # PACT's eval config for this task (smoke eval + eval chain)",
+     "ACT_CKPT= # D9: probe_smoke_d1 verdict (job 59807084, 2026-09-14)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_sudoku.yaml",
+     "ACT_CKPT= # D9: probe_smoke_d1 verdict"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh",
+     "NODES=2",
+     "PROBE_VERDICT=59807084:off # D9: <probe_smoke_d1 job id>:<off|whole_layer>, required by run_d1_fir.sbatch SMOKE=0"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/spg/repro.patch",
+  "source": "baselines/spg/repro.patch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/.gitignore",
+  "source": "baselines/spg/repro/.gitignore",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/CODE_OF_CONDUCT.md",
+  "source": "baselines/spg/repro/CODE_OF_CONDUCT.md",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/CONTRIBUTING.md",
+  "source": "baselines/spg/repro/CONTRIBUTING.md",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/LICENSE",
+  "source": "baselines/spg/repro/LICENSE",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/README.md",
+  "source": "baselines/spg/repro/README.md",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/dataset/4x4_test_sudoku.csv",
+  "source": "baselines/spg/repro/dataset/4x4_test_sudoku.csv",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/dataset/countdown_cd3_test.jsonl",
+  "source": "baselines/spg/repro/dataset/countdown_cd3_test.jsonl",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/dataset/generate_new_sudoku_splitting.py",
+  "source": "baselines/spg/repro/dataset/generate_new_sudoku_splitting.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/dataset/test_sudoku_split_new.csv",
+  "source": "baselines/spg/repro/dataset/test_sudoku_split_new.csv",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/env.yml",
+  "source": "baselines/spg/repro/env.yml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/countdown.py",
+  "source": "baselines/spg/repro/eval/countdown.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/eval.py",
+  "source": "baselines/spg/repro/eval/eval.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/eval_d1/sbatch_countdown_eval_d1.sh",
+  "source": "baselines/spg/repro/eval/eval_d1/sbatch_countdown_eval_d1.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/eval_d1/sbatch_gsm_eval_d1.sh",
+  "source": "baselines/spg/repro/eval/eval_d1/sbatch_gsm_eval_d1.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/eval_d1/sbatch_math_eval_d1.sh",
+  "source": "baselines/spg/repro/eval/eval_d1/sbatch_math_eval_d1.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/eval_d1/sbatch_sudoku_eval_d1.sh",
+  "source": "baselines/spg/repro/eval/eval_d1/sbatch_sudoku_eval_d1.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/eval_eubo/sbatch_countdown_eval_spg_eubo_beta2.0.sh",
+  "source": "baselines/spg/repro/eval/eval_eubo/sbatch_countdown_eval_spg_eubo_beta2.0.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/eval_eubo/sbatch_gsm_eval_spg_eubo_beta1.5.sh",
+  "source": "baselines/spg/repro/eval/eval_eubo/sbatch_gsm_eval_spg_eubo_beta1.5.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/eval_eubo/sbatch_math_eval_spg_eubo_beta1.5.sh",
+  "source": "baselines/spg/repro/eval/eval_eubo/sbatch_math_eval_spg_eubo_beta1.5.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/eval_eubo/sbatch_sudoku_eval_spg_eubo_beta1.0.sh",
+  "source": "baselines/spg/repro/eval/eval_eubo/sbatch_sudoku_eval_spg_eubo_beta1.0.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/eval_mix/sbatch_countdown_eval_spg_mix_beta1.5.sh",
+  "source": "baselines/spg/repro/eval/eval_mix/sbatch_countdown_eval_spg_mix_beta1.5.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/eval_mix/sbatch_gsm_eval_spg_mix_beta1.5.sh",
+  "source": "baselines/spg/repro/eval/eval_mix/sbatch_gsm_eval_spg_mix_beta1.5.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/eval_mix/sbatch_math_eval_spg_mix_beta1.5.sh",
+  "source": "baselines/spg/repro/eval/eval_mix/sbatch_math_eval_spg_mix_beta1.5.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/eval_mix/sbatch_sudoku_eval_spg_mix_beta1.0.sh",
+  "source": "baselines/spg/repro/eval/eval_mix/sbatch_sudoku_eval_spg_mix_beta1.0.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/generate.py",
+  "source": "baselines/spg/repro/eval/generate.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/gsm8k.py",
+  "source": "baselines/spg/repro/eval/gsm8k.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/math500.py",
+  "source": "baselines/spg/repro/eval/math500.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/parse_and_get_acc.py",
+  "source": "baselines/spg/repro/eval/parse_and_get_acc.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/parser_helper.py",
+  "source": "baselines/spg/repro/eval/parser_helper.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/parser_json.py",
+  "source": "baselines/spg/repro/eval/parser_json.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/parsers.py",
+  "source": "baselines/spg/repro/eval/parsers.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/sbatch_eval_llada.sh",
+  "source": "baselines/spg/repro/eval/sbatch_eval_llada.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/sbatch_eval_llada1.5.sh",
+  "source": "baselines/spg/repro/eval/sbatch_eval_llada1.5.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/eval/sudoku.py",
+  "source": "baselines/spg/repro/eval/sudoku.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/accelerate.yaml",
+  "source": "baselines/spg/repro/spg/accelerate.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/data_utils.py",
+  "source": "baselines/spg/repro/spg/data_utils.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/diffu_grpo_config.py",
+  "source": "baselines/spg/repro/spg/diffu_grpo_config.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/diffu_grpo_train.py",
+  "source": "baselines/spg/repro/spg/diffu_grpo_train.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/diffu_grpo_trainer.py",
+  "source": "baselines/spg/repro/spg/diffu_grpo_trainer.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/math500_utils.py",
+  "source": "baselines/spg/repro/spg/math500_utils.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/reward_func.py",
+  "source": "baselines/spg/repro/spg/reward_func.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/slurm_scripts/accelerate_genai_a100.yaml",
+  "source": "baselines/spg/repro/spg/slurm_scripts/accelerate_genai_a100.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/slurm_scripts/d1/countdown_base_d1.sbatch",
+  "source": "baselines/spg/repro/spg/slurm_scripts/d1/countdown_base_d1.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/slurm_scripts/d1/gsm_base_d1.sbatch",
+  "source": "baselines/spg/repro/spg/slurm_scripts/d1/gsm_base_d1.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/slurm_scripts/d1/math_base_d1.sbatch",
+  "source": "baselines/spg/repro/spg/slurm_scripts/d1/math_base_d1.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/slurm_scripts/d1/sudoku_new_base_d1.sbatch",
+  "source": "baselines/spg/repro/spg/slurm_scripts/d1/sudoku_new_base_d1.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/slurm_scripts/spg_eubo/countdown_base_spg_eubo_beta2.0.sbatch",
+  "source": "baselines/spg/repro/spg/slurm_scripts/spg_eubo/countdown_base_spg_eubo_beta2.0.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/slurm_scripts/spg_eubo/gsm_base_spg_eubo_beta1.5.sbatch",
+  "source": "baselines/spg/repro/spg/slurm_scripts/spg_eubo/gsm_base_spg_eubo_beta1.5.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/slurm_scripts/spg_eubo/math_base_spg_eubo_beta1.5.sbatch",
+  "source": "baselines/spg/repro/spg/slurm_scripts/spg_eubo/math_base_spg_eubo_beta1.5.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/slurm_scripts/spg_eubo/sudoku_new_base_spg_eubo_beta1.0.sbatch",
+  "source": "baselines/spg/repro/spg/slurm_scripts/spg_eubo/sudoku_new_base_spg_eubo_beta1.0.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/slurm_scripts/spg_mix/countdown_base_spg_mix_beta1.5_weight0.5.sbatch",
+  "source": "baselines/spg/repro/spg/slurm_scripts/spg_mix/countdown_base_spg_mix_beta1.5_weight0.5.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/slurm_scripts/spg_mix/gsm_base_spg_mix_beta1.5_weight0.5.sbatch",
+  "source": "baselines/spg/repro/spg/slurm_scripts/spg_mix/gsm_base_spg_mix_beta1.5_weight0.5.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/slurm_scripts/spg_mix/math_base_spg_mix_beta1.5_weight0.5.sbatch",
+  "source": "baselines/spg/repro/spg/slurm_scripts/spg_mix/math_base_spg_mix_beta1.5_weight0.5.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/slurm_scripts/spg_mix/sudoku_new_base_spg_mix_beta1.0_weight0.5.sbatch",
+  "source": "baselines/spg/repro/spg/slurm_scripts/spg_mix/sudoku_new_base_spg_mix_beta1.0_weight0.5.sbatch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/slurm_scripts/train.yaml",
+  "source": "baselines/spg/repro/spg/slurm_scripts/train.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/spg/repro/spg/spg_trainer.py",
+  "source": "baselines/spg/repro/spg/spg_trainer.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/tools/build_source_map.py",
+  "source": "(new file)",
+  "rename": false,
+  "mode": "launch"
+ },
+ {
+  "release": "baselines/tools/check_configs.sh",
+  "source": "(new file)",
+  "rename": false,
+  "mode": "launch"
+ },
+ {
+  "release": "baselines/tools/check_patches.sh",
+  "source": "(new file)",
+  "rename": false,
+  "mode": "launch"
+ },
+ {
+  "release": "baselines/tools/fetch_upstream.sh",
+  "source": "(new file)",
+  "rename": false,
+  "mode": "launch"
+ },
+ {
+  "release": "baselines/wd1/DEVIATIONS.md",
+  "source": "baselines/wd1/DEVIATIONS.md",
+  "rename": false,
+  "mode": "launch",
+  "kind": "doc (cleaned of cluster/job/account detail)"
+ },
+ {
+  "release": "baselines/wd1/UPSTREAM.json",
+  "source": "baselines/wd1/upstream/UPSTREAM.json",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/configs/countdown.sh",
+  "source": "baselines/wd1/configs/countdown.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_countdown.yaml # PACT's eval config for this task (smoke eval + eval chain)",
+     "ACT_CKPT= # D9: probe_smoke_d1 verdict (job 59807086, 2026-09-14)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_countdown.yaml",
+     "ACT_CKPT= # D9: probe_smoke_d1 verdict"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh",
+     "NODES=1",
+     "PROBE_VERDICT=59807086:off # D9: <probe_smoke_d1 job id>:<off|whole_layer>, required by run_d1_fir.sbatch SMOKE=0"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/wd1/configs/gsm8k.sh",
+  "source": "baselines/wd1/configs/gsm8k.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh",
+     "NODES=1"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/wd1/configs/math.sh",
+  "source": "baselines/wd1/configs/math.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_math500.yaml # PACT's eval config for this task (smoke eval + eval chain)",
+     "ACT_CKPT=whole_layer # D9: probe_smoke_d1 verdict (job 59807085, 2026-09-14)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_math500.yaml",
+     "ACT_CKPT=whole_layer # D9: probe_smoke_d1 verdict"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh",
+     "NODES=1",
+     "PROBE_VERDICT=59807085:whole_layer # D9: <probe_smoke_d1 job id>:<off|whole_layer>, required by run_d1_fir.sbatch SMOKE=0"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/wd1/configs/sudoku.sh",
+  "source": "baselines/wd1/configs/sudoku.sh",
+  "rename": false,
+  "mode": "code",
+  "allow": [
+   {
+    "id": "B4",
+    "remove": [
+     "EVAL_CONFIG=eval_instruct_sudoku.yaml # PACT's eval config for this task (smoke eval + eval chain)",
+     "ACT_CKPT= # D9: probe_smoke_d1 verdict (job 59807087, 2026-09-14)"
+    ],
+    "add": [
+     "EVAL_CONFIG=eval_instruct_sudoku.yaml",
+     "ACT_CKPT= # D9: probe_smoke_d1 verdict"
+    ]
+   },
+   {
+    "id": "B5",
+    "remove": [
+     "VENV_ACTIVATE=common/env/activate_d1.sh",
+     "NODES=1",
+     "PROBE_VERDICT=59807087:off # D9: <probe_smoke_d1 job id>:<off|whole_layer>, required by run_d1_fir.sbatch SMOKE=0"
+    ],
+    "add": [
+     "STACK=d1 # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)"
+    ]
+   }
+  ]
+ },
+ {
+  "release": "baselines/wd1/repro.patch",
+  "source": "baselines/wd1/repro.patch",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/.gitignore",
+  "source": "baselines/wd1/repro/.gitignore",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/LICENSE",
+  "source": "baselines/wd1/repro/LICENSE",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/README.md",
+  "source": "baselines/wd1/repro/README.md",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/SFT/ddp_config.yaml",
+  "source": "baselines/wd1/repro/SFT/ddp_config.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/SFT/sft_train.py",
+  "source": "baselines/wd1/repro/SFT/sft_train.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/SFT/sft_trainer.py",
+  "source": "baselines/wd1/repro/SFT/sft_trainer.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/dataset/4x4_test_sudoku.csv",
+  "source": "baselines/wd1/repro/dataset/4x4_test_sudoku.csv",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/dataset/countdown_cd3_test.jsonl",
+  "source": "baselines/wd1/repro/dataset/countdown_cd3_test.jsonl",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/eval/__init__.py",
+  "source": "baselines/wd1/repro/eval/__init__.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/eval/countdown.py",
+  "source": "baselines/wd1/repro/eval/countdown.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/eval/eval.py",
+  "source": "baselines/wd1/repro/eval/eval.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/eval/generate.py",
+  "source": "baselines/wd1/repro/eval/generate.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/eval/gsm8k.py",
+  "source": "baselines/wd1/repro/eval/gsm8k.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/eval/math500.py",
+  "source": "baselines/wd1/repro/eval/math500.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/eval/parse_and_get_acc.py",
+  "source": "baselines/wd1/repro/eval/parse_and_get_acc.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/eval/parser_helper.py",
+  "source": "baselines/wd1/repro/eval/parser_helper.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/eval/parser_json.py",
+  "source": "baselines/wd1/repro/eval/parser_json.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/eval/parsers.py",
+  "source": "baselines/wd1/repro/eval/parsers.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/eval/run_eval_all.sh",
+  "source": "baselines/wd1/repro/eval/run_eval_all.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/eval/sudoku.py",
+  "source": "baselines/wd1/repro/eval/sudoku.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/requirements.txt",
+  "source": "baselines/wd1/repro/requirements.txt",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/d1_SFT_us_countdown.sh",
+  "source": "baselines/wd1/repro/run/d1_SFT_us_countdown.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/d1_SFT_us_gsm8k.sh",
+  "source": "baselines/wd1/repro/run/d1_SFT_us_gsm8k.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/d1_SFT_us_math.sh",
+  "source": "baselines/wd1/repro/run/d1_SFT_us_math.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/d1_SFT_us_sudoku.sh",
+  "source": "baselines/wd1/repro/run/d1_SFT_us_sudoku.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/d1_us_countdown.sh",
+  "source": "baselines/wd1/repro/run/d1_us_countdown.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/d1_us_gsm8k.sh",
+  "source": "baselines/wd1/repro/run/d1_us_gsm8k.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/d1_us_math.sh",
+  "source": "baselines/wd1/repro/run/d1_us_math.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/d1_us_sudoku.sh",
+  "source": "baselines/wd1/repro/run/d1_us_sudoku.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/wll_NP_countdown.sh",
+  "source": "baselines/wd1/repro/run/wll_NP_countdown.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/wll_NP_gsm8k.sh",
+  "source": "baselines/wd1/repro/run/wll_NP_gsm8k.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/wll_NP_math.sh",
+  "source": "baselines/wd1/repro/run/wll_NP_math.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/wll_NP_sudoku.sh",
+  "source": "baselines/wd1/repro/run/wll_NP_sudoku.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/wll_P_countdown.sh",
+  "source": "baselines/wd1/repro/run/wll_P_countdown.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/wll_P_gsm8k.sh",
+  "source": "baselines/wd1/repro/run/wll_P_gsm8k.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/wll_P_math.sh",
+  "source": "baselines/wd1/repro/run/wll_P_math.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/wll_P_sudoku.sh",
+  "source": "baselines/wd1/repro/run/wll_P_sudoku.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/wll_SFT_NP_countdown.sh",
+  "source": "baselines/wd1/repro/run/wll_SFT_NP_countdown.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/wll_SFT_NP_gsm8k.sh",
+  "source": "baselines/wd1/repro/run/wll_SFT_NP_gsm8k.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/wll_SFT_NP_math.sh",
+  "source": "baselines/wd1/repro/run/wll_SFT_NP_math.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/run/wll_SFT_NP_sudoku.sh",
+  "source": "baselines/wd1/repro/run/wll_SFT_NP_sudoku.sh",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/__init__.py",
+  "source": "baselines/wd1/repro/wd1/__init__.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/accelerate.yaml",
+  "source": "baselines/wd1/repro/wd1/accelerate.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/data_utils.py",
+  "source": "baselines/wd1/repro/wd1/data_utils.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/diff_grpo_train.py",
+  "source": "baselines/wd1/repro/wd1/diff_grpo_train.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/eval/__init__.py",
+  "source": "baselines/wd1/repro/wd1/eval/__init__.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/eval/countdown.py",
+  "source": "baselines/wd1/repro/wd1/eval/countdown.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/eval/evalR.py",
+  "source": "baselines/wd1/repro/wd1/eval/evalR.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/eval/generate.py",
+  "source": "baselines/wd1/repro/wd1/eval/generate.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/eval/gsm8k.py",
+  "source": "baselines/wd1/repro/wd1/eval/gsm8k.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/eval/math500.py",
+  "source": "baselines/wd1/repro/wd1/eval/math500.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/eval/parse_and_get_acc.py",
+  "source": "baselines/wd1/repro/wd1/eval/parse_and_get_acc.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/eval/parser_helper.py",
+  "source": "baselines/wd1/repro/wd1/eval/parser_helper.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/eval/parser_json.py",
+  "source": "baselines/wd1/repro/wd1/eval/parser_json.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/eval/parsers.py",
+  "source": "baselines/wd1/repro/wd1/eval/parsers.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/eval/sudoku.py",
+  "source": "baselines/wd1/repro/wd1/eval/sudoku.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/math500_utils.py",
+  "source": "baselines/wd1/repro/wd1/math500_utils.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/push_to_hub.py",
+  "source": "baselines/wd1/repro/wd1/push_to_hub.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/reward_func.py",
+  "source": "baselines/wd1/repro/wd1/reward_func.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/run_train.py",
+  "source": "baselines/wd1/repro/wd1/run_train.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/train.yaml",
+  "source": "baselines/wd1/repro/wd1/train.yaml",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/trainers/diffu_grpo_config.py",
+  "source": "baselines/wd1/repro/wd1/trainers/diffu_grpo_config.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/trainers/diffu_grpo_trainer.py",
+  "source": "baselines/wd1/repro/wd1/trainers/diffu_grpo_trainer.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/trainers/eval_callback.py",
+  "source": "baselines/wd1/repro/wd1/trainers/eval_callback.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/trainers/rev_grpo_ref_pol_trainer.py",
+  "source": "baselines/wd1/repro/wd1/trainers/rev_grpo_ref_pol_trainer.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/trainers/rev_grpo_trainer.py",
+  "source": "baselines/wd1/repro/wd1/trainers/rev_grpo_trainer.py",
+  "rename": false,
+  "mode": "bytes"
+ },
+ {
+  "release": "baselines/wd1/repro/wd1/trainers/rev_grpo_trainer_psr.py",
+  "source": "baselines/wd1/repro/wd1/trainers/rev_grpo_trainer_psr.py",
+  "rename": false,
+  "mode": "bytes"
+ }
+]

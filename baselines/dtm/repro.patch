@@ -1,0 +1,811 @@
+diff -ruN '--exclude=TREE.sha256' '--exclude=UPSTREAM.json' '--exclude=__pycache__' upstream/configs/gsm8k_ext.yaml repro/configs/gsm8k_ext.yaml
+--- upstream/configs/gsm8k_ext.yaml	1969-12-31 19:00:00.000000000 -0500
++++ repro/configs/gsm8k_ext.yaml	2026-10-08 22:27:59.972721392 -0400
+@@ -0,0 +1,85 @@
++# [BASELINE-REPRO] DECLARED EXTENSION (user decision 2026-09-13): DTM's official code ships only countdown.yaml and
++# sudoku.yaml. This GSM8K config takes every value the paper prints for GSM8K (arXiv 2604.18739v3 App. D.2, p.23:
++# "per-gpu buffer of 80 distinct prompts with 6 completions per prompt, and refresh a quarter every 50 steps ...
++# annealing step size h = 1, performing 800 gradient update steps per h phase with per-gpu batch size 96 ...
++# learning rate of 5e-5, with gradient clip at 2.0"; §4.3: sampling temperature 1.0 except Sudoku) and takes every
++# value the paper does NOT print from the official countdown.yaml (same model/sampler family; marked [from countdown.yaml]).
++# Values marked [OPEN] are listed in dtm/STATUS.md with a proposed value.
++#----------------- c-DTM -----------------
++tm:
++  h: 1.0                        # App. D.2 / §4.3
++  a_end: 100.0                  # [from countdown.yaml] (the run stops at max_steps_cap first: D-BUDGET)
++  steps_per_h: 800              # App. D.2
++  control_variate: 1.0          # [from countdown.yaml] (c-DTM, c=1, §4)
++
++  # Replay buffer
++  num_buffer_prompts: 80        # App. D.2
++  num_buffer_refresh: 20        # App. D.2 ("a quarter" of 80)
++  buffer_refresh_steps: 50      # App. D.2
++  buffer_chunk_size: 30         # [from countdown.yaml] generation chunk (memory knob, not algorithmic)
++  num_batch_prompts: 12         # [from countdown.yaml] 12 x grad_accum 8 = 96 = App. D.2 per-gpu batch
++  num_completions_per_prompt: 6 # App. D.2
++
++  grad_accum_steps: 8           # [from countdown.yaml]
++
++  # SAR-aligned interpolant + active-block-norm weighting (Appendix C)
++  use_sar_active_block_norm: true   # [from countdown.yaml]
++
++  # EMA of student adapter (refreshed per h-phase)
++  use_ema: true                 # [from countdown.yaml]
++  ema_decay: 0.95               # [from countdown.yaml]
++
++#----------------- Optimizer -----------------
++adam_beta1: 0.9
++adam_beta2: 0.99
++adam_epsilon: 1.0e-8
++weight_decay: 0.1
++
++max_grad_norm: 2.0              # App. D.2
++learning_rate: 5e-5             # App. D.2
++lr_min: 2.5e-5                  # [from countdown.yaml ratio lr_min/lr = 2e-6/4e-6 = 0.5] [OPEN]
++lr_scheduler_type: linear       # [from countdown.yaml]
++lr_warmup_ratio: 0.05           # [from countdown.yaml]
++lr_decay_ratio: 0.1             # [from countdown.yaml]
++
++#----------------- Diffusion sampling -----------------
++block_length: 32
++cfg_scale: 0.0
++diffusion_steps: 128
++max_completion_length: 256
++max_prompt_length: 314          # [BASELINE-REPRO] = longest PACT GSM8K training prompt (chat template); no truncation
++remasking_strategy: low_confidence
++sampling_temperature: 1.0       # §4.3
++
++#----------------- Model -----------------
++use_peft: true
++torch_dtype: bfloat16
++load_in_4bit: false             # [BASELINE-REPRO] informational only (4-bit is hard-coded in train.py and removed there)
++base_model_path: ${oc.env:LLADA_MODEL_PATH,/path/to/LLaDA-8B-Instruct}   # unused: train.py loads the pinned snapshot
++lora_r: 128
++lora_alpha: 64
++lora_dropout: 0.05
++peft_task_type: CAUSAL_LM
++
++#----------------- Logging / checkpointing -----------------
++checkpoint_dir: ${oc.env:DTM_CHECKPOINT_DIR,runs/checkpoints/gsm8k}
++ckpt_freq: 100
++metrics_log_every: 1
++resume_path:  # leave empty to train from scratch
++
++# [BASELINE-REPRO] same wandb logger block as the official configs (entity removed; runs offline via WANDB_MODE=offline)
++wandb:
++  entity: null
++  project: pact-baselines-dtm
++  name: dtm_gsm8k
++max_steps_cap: -1               # [BASELINE-REPRO] official -1; set by the smoke launcher
++export_adapter_dir:             # [BASELINE-REPRO] set by the launcher
++
++#----------------- Task -----------------
++dataset: gsm8k
++max_rwd: 2.5                    # DTM GSM8K max (App. D.1: +2 correct, 4 x 0.125 XML) = rescaled PACT max (4 x 0.625)
++few_shot: 0
++seed: 333                       # [BASELINE-REPRO] user decision (official configs: 42)
++nodes: 2                        # [BASELINE-REPRO] research runs: 2 nodes x 4 H100 = 8 GPUs (official: 4 nodes x 2); run_baseline.sh overrides nodes/devices
++devices: 4
++world_size: 8                   # official
+diff -ruN '--exclude=TREE.sha256' '--exclude=UPSTREAM.json' '--exclude=__pycache__' upstream/configs/math_ext.yaml repro/configs/math_ext.yaml
+--- upstream/configs/math_ext.yaml	1969-12-31 19:00:00.000000000 -0500
++++ repro/configs/math_ext.yaml	2026-10-09 00:38:25.833088442 -0400
+@@ -0,0 +1,90 @@
++# [BASELINE-REPRO] DECLARED EXTENSION (user decision 2026-09-13): DTM's official code ships only countdown.yaml and
++# sudoku.yaml. This MATH config takes every value the paper prints for MATH500 (arXiv 2604.18739v3 App. D.2, p.23:
++# "For MATH500, we trained with a per-gpu buffer of 60 distinct prompts with 8 completions per prompt, and refresh a
++# quarter every 50 steps. We use an annealing step size h = 1, performing 400 gradient update steps per h phase with
++# per-gpu batch size 72. We use a learning rate of 1e-5, with gradient clip at 1.0"; §4.3 p.8: sampling temperature 1.0,
++# h = 1 for GSM8K and MATH500; App. D.1 p.21: reward = correctness +1/-1 + format up to 0.375) and takes every value the
++# paper does NOT print from the official countdown.yaml (marked [from countdown.yaml]), exactly as gsm8k_ext.yaml does.
++# Values marked [OPEN] are listed in dtm/STATUS.md with a proposed value.
++#----------------- c-DTM -----------------
++tm:
++  h: 1.0                        # App. D.2 / §4.3
++  a_end: 100.0                  # [from countdown.yaml] (the run stops at max_steps_cap first: D-BUDGET)
++  steps_per_h: 400              # App. D.2
++  control_variate: 1.0          # [from countdown.yaml] (c-DTM, c=1, §4)
++
++  # Replay buffer
++  num_buffer_prompts: 60        # App. D.2
++  num_buffer_refresh: 15        # App. D.2 ("a quarter" of 60)
++  buffer_refresh_steps: 50      # App. D.2
++  buffer_chunk_size: 30         # [from countdown.yaml] generation chunk (memory knob, not algorithmic)
++  num_batch_prompts: 6          # [OPEN] memory split of App. D.2's per-gpu batch 72 = 6 x grad_accum 12: 6 x 1013 = 6,078
++                                #   tokens per micro-step, below GSM8K's 12 x 570 = 6,840 that ran; the probe confirms (else 4 x 18)
++  num_completions_per_prompt: 8 # App. D.2
++
++  grad_accum_steps: 12          # [OPEN] 6 x 12 = 72 = App. D.2 per-gpu batch
++
++  # SAR-aligned interpolant + active-block-norm weighting (Appendix C)
++  use_sar_active_block_norm: true   # [from countdown.yaml]
++
++  # EMA of student adapter (refreshed per h-phase)
++  use_ema: true                 # [from countdown.yaml]
++  ema_decay: 0.95               # [from countdown.yaml]
++
++#----------------- Optimizer -----------------
++adam_beta1: 0.9
++adam_beta2: 0.99
++adam_epsilon: 1.0e-8
++weight_decay: 0.1
++
++max_grad_norm: 1.0              # App. D.2
++learning_rate: 1e-5             # App. D.2
++lr_min: 5e-6                    # [from countdown.yaml ratio lr_min/lr = 2e-6/4e-6 = 0.5] [OPEN]
++lr_scheduler_type: linear       # [from countdown.yaml]
++lr_warmup_ratio: 0.05           # [from countdown.yaml]
++lr_decay_ratio: 0.1             # [from countdown.yaml]
++
++#----------------- Diffusion sampling -----------------
++block_length: 32
++cfg_scale: 0.0
++diffusion_steps: 128
++max_completion_length: 256
++max_prompt_length: 757          # [BASELINE-REPRO] = longest prompt of math_dtm768 (D1b-MATH768: PACT's MATH rows minus the
++                                #   39 prompts > 768 tokens, user 2026-10-09); no truncation. Every prompt is left-padded to
++                                #   it (DTM quirk, no attention mask): mean prompt 165, mean pad 592
++remasking_strategy: low_confidence
++sampling_temperature: 1.0       # §4.3
++
++#----------------- Model -----------------
++use_peft: true
++torch_dtype: bfloat16
++load_in_4bit: false             # [BASELINE-REPRO] informational only (4-bit is hard-coded in train.py and removed there)
++base_model_path: ${oc.env:LLADA_MODEL_PATH,/path/to/LLaDA-8B-Instruct}   # unused: train.py loads the pinned snapshot
++lora_r: 128
++lora_alpha: 64
++lora_dropout: 0.05
++peft_task_type: CAUSAL_LM
++
++#----------------- Logging / checkpointing -----------------
++checkpoint_dir: ${oc.env:DTM_CHECKPOINT_DIR,runs/checkpoints/math}
++ckpt_freq: 100
++metrics_log_every: 1
++resume_path:  # leave empty to train from scratch
++
++# [BASELINE-REPRO] same wandb logger block as the official configs (entity removed; runs offline via WANDB_MODE=offline)
++wandb:
++  entity: null
++  project: pact-baselines-dtm
++  name: dtm_math
++max_steps_cap: -1               # [BASELINE-REPRO] official -1; set by the smoke launcher
++export_adapter_dir:             # [BASELINE-REPRO] set by the launcher
++
++#----------------- Task -----------------
++dataset: math
++train_rows: math_dtm768         # [BASELINE-REPRO] D1b-MATH768: $BASELINE_DATA_DIR/math_dtm768_train.jsonl (7,457 rows, sha256 cdda1a4d...)
++max_rwd: 1.375                  # DTM MATH max (App. D.1: +1 correct, format 0.375) = rescaled PACT max (4 x 0.34375)
++few_shot: 0
++seed: 333                       # [BASELINE-REPRO] user decision (official configs: 42)
++nodes: 2                        # [BASELINE-REPRO] research runs: 2 nodes x 4 H100 = 8 GPUs (official: 4 nodes x 2); run_baseline.sh overrides nodes/devices
++devices: 4
++world_size: 8                   # official
+diff -ruN '--exclude=TREE.sha256' '--exclude=UPSTREAM.json' '--exclude=__pycache__' upstream/dtm/guards.py repro/dtm/guards.py
+--- upstream/dtm/guards.py	1969-12-31 19:00:00.000000000 -0500
++++ repro/dtm/guards.py	2026-10-08 22:33:40.908525242 -0400
+@@ -0,0 +1,74 @@
++# [BASELINE-REPRO] Logging-only guards for DTM (Lightning callbacks; no training-math change). Same role as the d1-family
++# ParamSyncGuard / GPU-memory logging in baselines/common/callbacks_hf.py, which are HF-Trainer callbacks and cannot be used here.
++#   DTMParamSyncGuard: every `every` optimizer steps, a float64 checksum of the trainable (student) LoRA weights is gathered
++#     from all ranks; DDP keeps them identical, so the spread must be 0. Raises if it exceeds `tol` (a desynchronised run).
++#   DTMMemLog: every `every` optimizer steps (and on the first one), the max allocated / reserved CUDA memory over all ranks
++#     since the last report, in the format the probe script greps: "allocated (any rank) X GiB" / "reserved (any rank) Y GiB".
++import os
++import time
++
++import torch
++import torch.distributed as dist
++from pytorch_lightning.callbacks import Callback
++
++
++def _dist():
++    return dist.is_available() and dist.is_initialized()
++
++
++def _dev():
++    return "cuda" if (torch.cuda.is_available() and _dist() and dist.get_backend() == "nccl") else "cpu"
++
++
++def _after_update(pl_module):
++    return (pl_module._grad_accum_counter % int(pl_module.hparams.tm.grad_accum_steps)) == 0
++
++
++class DTMParamSyncGuard(Callback):
++    def __init__(self, every=None, tol=0.0):
++        self.every = int(every or os.environ.get("DTM_SYNC_EVERY", "25"))
++        self.tol = float(tol)
++
++    def on_train_batch_end(self, trainer, pl_module, outputs, batch, batch_idx):
++        if not _after_update(pl_module) or int(trainer.global_step) % self.every != 0:
++            return
++        with torch.no_grad():
++            s = torch.zeros(2, dtype=torch.float64)
++            for n, p in pl_module.model.named_parameters():
++                if p.requires_grad:
++                    q = p.detach().to("cpu", torch.float64)
++                    s[0] += q.sum()
++                    s[1] += (q * q).sum()
++        world = dist.get_world_size() if _dist() else 1
++        allv = [torch.zeros_like(s).to(_dev()) for _ in range(world)]
++        if _dist():
++            dist.all_gather(allv, s.to(_dev()))
++        else:
++            allv = [s]
++        allv = torch.stack([v.cpu() for v in allv])
++        spread = float((allv.max(0).values - allv.min(0).values).abs().max())
++        if trainer.is_global_zero:
++            print(f"[DTMParamSyncGuard] step {trainer.global_step}: student checksum spread across {world} ranks "
++                  f"{spread:.3e} (sum {float(allv[0, 0]):.6e})", flush=True)
++        if spread > self.tol:
++            raise RuntimeError(f"[DTMParamSyncGuard] ranks diverged at step {trainer.global_step}: spread {spread}")
++
++
++class DTMMemLog(Callback):
++    def __init__(self, every=None):
++        self.every = int(every or os.environ.get("DTM_MEMLOG_EVERY", "25"))
++
++    def on_train_batch_end(self, trainer, pl_module, outputs, batch, batch_idx):
++        if not torch.cuda.is_available() or not _after_update(pl_module):
++            return
++        gs = int(trainer.global_step)
++        if gs != 1 and gs % self.every != 0:
++            return
++        t = torch.tensor([torch.cuda.max_memory_allocated(), torch.cuda.max_memory_reserved()],
++                         dtype=torch.float64, device="cuda")
++        if _dist():
++            dist.all_reduce(t, op=dist.ReduceOp.MAX)
++        torch.cuda.reset_peak_memory_stats()
++        if trainer.is_global_zero:
++            print(f"[DTMMemLog] step {gs}: peak allocated (any rank) {t[0] / 2**30:.1f} GiB, "
++                  f"reserved (any rank) {t[1] / 2**30:.1f} GiB t={time.time():.1f}", flush=True)
+diff -ruN '--exclude=TREE.sha256' '--exclude=UPSTREAM.json' '--exclude=__pycache__' upstream/dtm/resumable.py repro/dtm/resumable.py
+--- upstream/dtm/resumable.py	1969-12-31 19:00:00.000000000 -0500
++++ repro/dtm/resumable.py	2026-10-10 22:49:16.246573833 -0400
+@@ -0,0 +1,335 @@
++# [BASELINE-REPRO] Mid-phase resume for DTM (yuyuanchen0/dtm @901c244b), so a run can be chunked into <=2 h Slurm jobs.
++#
++# Why this file exists (dtm/lightning_module.py is NEVER edited; verified byte-identical to upstream):
++#   Upstream DTM only supports resuming AT A PHASE BOUNDARY (every steps_per_h optimizer steps, hours apart): there the
++#   optimizer moments are cleared, the LR schedule restarts, the EMA is reset and the buffer is rebuilt, so restarting a
++#   fresh phase == continuing. Its `on_save_checkpoint` deliberately drops `optimizer_states`/`lr_schedulers`, and never
++#   stores the replay buffer or the EMA shadow; `on_train_start` unconditionally rebuilds the buffer, resets the EMA,
++#   re-inits the scheduler (step 0) and sets `_start_step = global_step`. A <=2 h chunk does only a few hundred steps and
++#   therefore stops MID-phase, where all of that state matters. This subclass adds a full mid-phase checkpoint and restores
++#   it on resume, WITHOUT changing any training math (loss, interpolant, anneal, step, EMA update are all inherited
++#   unchanged). It only adds checkpoint/resume plumbing, buffer timing and a deadline saver.
++#
++# What a mid-phase resume must carry that upstream does not persist (see DEVIATIONS D10-RESUME):
++#   synced across ranks (saved in the Lightning .ckpt via on_save_checkpoint): a, h, _start_step (the ORIGINAL phase-0
++#     start, not the resume step), student+teacher adapters, EMA shadow, AdamW moments, the custom LR-scheduler position,
++#     _grad_accum_counter, measured buffer build/refresh durations.
++#   per-rank (saved in a sidecar `<ckpt>.rank<r>.pt`): the replay buffer and its rewards, the buffer-index generator
++#     `self.g` state (seed 12345+rank, advanced each optimizer step), and this rank's torch / CUDA (current device) / numpy /
++#     python RNG states. These differ per rank, so each rank writes and reads its own.
++#
++# 2026-10-08 fixes (found by reading Lightning 2.5.1 and by the CPU end-to-end test, dtm/tests/cpu_e2e_resume.py):
++#   (1) Lightning's restore_optimizers_and_schedulers raises KeyError when a checkpoint has no `optimizer_states` /
++#       `lr_schedulers`, which upstream's on_save_checkpoint pops. A resume checkpoint now carries both again
++#       (`optimizer_states` = the AdamW state already in the payload; `lr_schedulers` = [] since DTM steps its own schedule).
++#   (2) The resume save used to run inside the callback's on_train_batch_end, which Lightning calls BEFORE the module's
++#       on_train_batch_end, where upstream performs the buffer refresh and sets the phase-boundary rebuild flag. A stop on a
++#       refresh step lost that refresh; a stop on a phase-boundary step lost the rebuild of the next phase. The callback now
++#       only decides; the module saves at the end of its own on_train_batch_end, after the refresh/flag.
++#   (3) The deadline estimate now includes the buffer work due before the next decision point (a refresh after this
++#       step, a full rebuild at the start of the next phase), measured per run and seeded from DTM_{BUILD,REFRESH}_S_EST.
++#   (4) Eval-cadence checkpoints (ModelCheckpoint, every ckpt_freq steps) keep upstream's content (student adapter + counters);
++#       only the deadline's resume checkpoint carries the full payload, so 36 eval checkpoints do not each store ~3 GB of
++#       optimizer/EMA/teacher state.
++#   (5) The AdamW state is loaded into the wrapped torch optimizer, not into Lightning's LightningOptimizer wrapper (which
++#       silently froze training after a resume: the real optimizer kept lr = 0).
++#   (7) 2026-10-09 (audit V1 F1): every rank saves and restores ITS OWN torch / CUDA (current device) / numpy / python RNG
++#       in its sidecar. The .ckpt is written by rank 0 only, so restoring rank 0's `get_rng_state_all()` everywhere reset the
++#       CUDA stream of local ranks 1..3 to its start after every chunk.
++import copy
++import json
++import os
++import random
++import time
++
++import numpy as np
++import torch
++import torch.distributed as dist
++from peft import set_peft_model_state_dict
++from pytorch_lightning.callbacks import Callback
++
++from .lightning_module import DTMModule
++
++
++def _slurm_deadline_epoch():
++    """End time (epoch seconds) of the current Slurm job, or None outside Slurm."""
++    jid = os.environ.get("SLURM_JOB_ID")
++    if not jid:
++        return None
++    try:
++        import subprocess
++        out = subprocess.check_output(["scontrol", "show", "job", jid], text=True, timeout=30)
++        for tok in out.split():
++            if tok.startswith("EndTime="):
++                return time.mktime(time.strptime(tok.split("=", 1)[1], "%Y-%m-%dT%H:%M:%S"))
++    except Exception as e:  # pragma: no cover
++        print(f"[DTMDeadline] could not read the Slurm end time: {e}", flush=True)
++    return None
++
++
++def _all_reduce_bool(flag):
++    if dist.is_available() and dist.is_initialized():
++        dev = "cuda" if (torch.cuda.is_available() and dist.get_backend() == "nccl") else "cpu"
++        t = torch.tensor([1.0 if flag else 0.0], device=dev)
++        dist.all_reduce(t, op=dist.ReduceOp.MAX)
++        return bool(t.item() > 0.5)
++    return flag
++
++
++def sidecar_path(ckpt_path, rank):
++    return f"{ckpt_path}.rank{int(rank)}.pt"
++
++
++def check_buffer_covers_batch(tm):
++    """D-BUFCHECK: upstream draws each accumulation window's num_batch_prompts x grad_accum_steps sequences from
++    randperm(num_buffer_prompts x num_completions_per_prompt) WITHOUT replacement and slices it per micro-step
++    (lightning_module.py:370-376, 443-444). A smaller buffer leaves the later slices empty and the first forward on an
++    empty batch dies inside SDPA ("batch size must be positive", GPU resume test 64187199). Fail at construction instead."""
++    rows = int(tm.num_buffer_prompts) * int(tm.num_completions_per_prompt)
++    need = int(tm.num_batch_prompts) * int(tm.grad_accum_steps)
++    if rows < need:
++        raise ValueError(
++            f"[BASELINE-REPRO] replay buffer holds {rows} sequences per rank (num_buffer_prompts {tm.num_buffer_prompts} x "
++            f"num_completions_per_prompt {tm.num_completions_per_prompt}) but one optimizer step draws {need} without "
++            f"replacement (num_batch_prompts {tm.num_batch_prompts} x grad_accum_steps {tm.grad_accum_steps})")
++
++
++class DTMResumableModule(DTMModule):
++    """DTMModule + mid-phase full-state checkpoint/resume. No training-math override."""
++
++    def __init__(self, *args, **kwargs):
++        super().__init__(*args, **kwargs)
++        check_buffer_covers_batch(self.hparams.tm)
++        self._midphase_resume = None          # payload stashed by on_load_checkpoint, consumed by on_train_start
++        self._skip_initial_buffer_build = False
++        self._saving_resume = False           # True only while the deadline's resume checkpoint is being written
++        self._resume_request = None           # (ckpt_dir, global_step) set by DTMDeadline, executed after our hook
++        self.buffer_seconds = {"build": None, "refresh": None}   # last measured duration of each buffer operation
++        self.buffer_seconds_total = 0.0
++        self.stopped_for_resume = False       # True iff this process stopped at a deadline save (the run is not finished)
++
++    # --- timing wrapper; skips only the one on_train_start buffer rebuild on resume (avoids a wasted generation)
++    def _update_buffer(self, model, num_buffer_updates, num_completions_per_prompt):
++        if self._skip_initial_buffer_build:
++            self._skip_initial_buffer_build = False
++            return
++        t0 = time.time()
++        out = super()._update_buffer(model, num_buffer_updates, num_completions_per_prompt)
++        dt = time.time() - t0
++        self.buffer_seconds["build" if num_buffer_updates == self.num_buffer_prompts else "refresh"] = dt
++        self.buffer_seconds_total += dt
++        return out
++
++    def on_save_checkpoint(self, checkpoint):
++        super().on_save_checkpoint(checkpoint)  # upstream keys: tilt_a, prompt_loader_state, tm_sched_state, counters
++        # Phase-boundary checkpoints are upstream's own format (fresh phase: opt/ema/buffer intentionally omitted), and
++        # eval-cadence checkpoints keep upstream's content; only the deadline's resume checkpoint gets the full payload.
++        if self._checkpoint_save_mode != "mid_phase_eval_only" or not self._saving_resume:
++            return
++        opt = getattr(self, "tm_opt", None)
++        opt_state = self._state_to_cpu(opt.state_dict()) if opt is not None else None
++        checkpoint["dtm_midphase_resume"] = {
++            "start_step": int(self._start_step),
++            "a": float(self.a),
++            "h": float(self.h),
++            "grad_accum_counter": int(self._grad_accum_counter),
++            "student_adapter": self._state_to_cpu(self._adapter_state("student")),
++            "teacher_adapter": self._state_to_cpu(self._adapter_state("teacher")),
++            "ema_shadow": (self._state_to_cpu(self._ema_shadow) if self._ema_shadow is not None else None),
++            "optimizer": opt_state,
++            "tm_sched_state": copy.deepcopy(self._tm_sched_state),
++            "buffer_seconds": dict(self.buffer_seconds),
++        }
++        # fix (1): Lightning refuses to resume a checkpoint without these keys (upstream pops them). Same object as the
++        # payload's optimizer state, so pickle stores it once.
++        checkpoint["optimizer_states"] = [opt_state] if opt_state is not None else []
++        checkpoint["lr_schedulers"] = []
++
++    def on_load_checkpoint(self, checkpoint):
++        super().on_load_checkpoint(checkpoint)
++        self._midphase_resume = checkpoint.get("dtm_midphase_resume", None)
++        if self._midphase_resume is not None:
++            self._loaded_eval_only_checkpoint = False  # this IS a resumable checkpoint, not eval-only
++            self.buffer_seconds.update({k: v for k, v in self._midphase_resume.get("buffer_seconds", {}).items()
++                                        if v is not None})
++
++    def on_train_start(self):
++        # Let upstream set up g / tm_opt / scheduler / _start_step / EMA, but skip the (discarded) buffer rebuild on resume.
++        self._skip_initial_buffer_build = self._midphase_resume is not None
++        super().on_train_start()
++        self._skip_initial_buffer_build = False
++        R = self._midphase_resume
++        if R is None:
++            return
++        dev = self.model.device
++        # scalars — _start_step MUST be the original phase-0 start (super() set it to global_step), else phases shift
++        self._start_step = int(R["start_step"])
++        self.a = float(R["a"])
++        self.h = float(R["h"])
++        # adapters (upstream state_dict only reloaded the student; teacher must be restored too)
++        set_peft_model_state_dict(self.model, {k: v.to(dev) for k, v in R["student_adapter"].items()}, adapter_name="student")
++        set_peft_model_state_dict(self.model, {k: v.to(dev) for k, v in R["teacher_adapter"].items()}, adapter_name="teacher")
++        for name, p in self.model.named_parameters():
++            if ".teacher" in name:
++                p.requires_grad_(False)
++        self.model.set_adapter("student")
++        # EMA shadow, optimizer moments, LR-schedule position (super() reset all three)
++        self._ema_shadow = ({k: v.to(dev) for k, v in R["ema_shadow"].items()} if R["ema_shadow"] is not None else None)
++        if R["optimizer"] is not None and getattr(self, "tm_opt", None) is not None:
++            # fix (5): load into the WRAPPED torch optimizer. tm_opt is Lightning's LightningOptimizer, which inherits
++            # Optimizer.load_state_dict; called on the wrapper it rebinds `state`/`param_groups` on the WRAPPER only, after
++            # which the LR schedule writes to the wrapper's copy while the real AdamW keeps lr = 0 (set by _init_tm_scheduler)
++            # and never updates the student again (found by tests/cpu_e2e_resume.py). Lightning already restored the same
++            # state from `optimizer_states` (fix 1); this reload is idempotent.
++            getattr(self.tm_opt, "optimizer", self.tm_opt).load_state_dict(R["optimizer"])
++        self._tm_sched_state = copy.deepcopy(R["tm_sched_state"])
++        # per-rank replay buffer + buffer-index generator, from this rank's sidecar
++        side_path = sidecar_path(self.trainer.ckpt_path, self.trainer.global_rank)
++        side = torch.load(side_path, map_location="cpu", weights_only=False)
++        if int(side.get("global_step", -1)) != int(self.trainer.global_step):
++            raise RuntimeError(f"[DTMResume] sidecar {side_path} is for step {side.get('global_step')}, "
++                               f"checkpoint resumes at {self.trainer.global_step}")
++        self.buffer = side["buffer"].to(dev)
++        self.buffer_rewards = side["buffer_rewards"].to(dev)
++        if side.get("g_state") is not None and getattr(self, "g", None) is not None:
++            self.g.set_state(side["g_state"].to("cpu"))
++        self._grad_accum_counter = int(side.get("grad_accum_counter", R["grad_accum_counter"]))
++        # fix (7): THIS rank's RNG states, from its own sidecar, restored LAST (after super()'s setup consumed some). The CUDA
++        # state is the current device's only: each process uses one GPU; a rank-0 `get_rng_state_all()` would hand every other
++        # local rank the untouched initial state of its device (audit V1 F1), restarting its noise stream every chunk.
++        if int(side.get("rank", -1)) != int(self.trainer.global_rank):
++            raise RuntimeError(f"[DTMResume] sidecar {side_path} was written by rank {side.get('rank')}")
++        torch.set_rng_state(side["torch_rng"])
++        if side.get("cuda_rng") is not None:
++            if not torch.cuda.is_available():
++                raise RuntimeError("[DTMResume] checkpoint has a CUDA RNG state but CUDA is unavailable")
++            torch.cuda.set_rng_state(side["cuda_rng"])   # current device (train.py set_device(LOCAL_RANK))
++        np.random.set_state(side["np_rng"])
++        random.setstate(side["py_rng"])
++        rank = int(self.trainer.global_rank)
++        if rank == 0:
++            print(f"[DTMResume] resumed at global_step {self.trainer.global_step}: a={self.a:.4f} h={self.h} "
++                  f"_start_step={self._start_step} buffer={tuple(self.buffer.shape)} "
++                  f"opt_state={'yes' if R['optimizer'] else 'no'} sched_step="
++                  f"{None if self._tm_sched_state is None else self._tm_sched_state.get('step')} "
++                  f"rebuild_next={bool(getattr(self, '_rebuild_buffer_next_phase', False))} "
++                  f"prompt_counter={self.curr_prompt_counter} buffer_seconds={self.buffer_seconds} rng=per-rank sidecar", flush=True)
++        self._midphase_resume = None
++
++    # fix (2): the resume save runs AFTER upstream's on_train_batch_end (refresh / phase-boundary rebuild flag / logging)
++    def on_train_batch_end(self, outputs, batch, batch_idx):
++        super().on_train_batch_end(outputs, batch, batch_idx)
++        req = self._resume_request
++        if req is None:
++            return
++        self._resume_request = None
++        self._save_midphase_resume(*req)
++        self.stopped_for_resume = True
++        self.trainer.should_stop = True
++
++    def _save_midphase_resume(self, ckpt_dir, gs):
++        trainer = self.trainer
++        os.makedirs(ckpt_dir, exist_ok=True)
++        ckpt = os.path.join(ckpt_dir, f"dtm-resume-step{gs}.ckpt")
++        torch.save({
++            "buffer": self.buffer.detach().to("cpu"),
++            "buffer_rewards": self.buffer_rewards.detach().to("cpu"),
++            "g_state": (self.g.get_state().to("cpu") if getattr(self, "g", None) is not None else None),
++            "grad_accum_counter": int(self._grad_accum_counter),
++            "global_step": gs,
++            "rank": int(trainer.global_rank),
++            "cuda_device": (torch.cuda.current_device() if torch.cuda.is_available() else None),
++            "torch_rng": torch.get_rng_state(),
++            "cuda_rng": (torch.cuda.get_rng_state() if torch.cuda.is_available() else None),   # current device only
++            "np_rng": np.random.get_state(),
++            "py_rng": random.getstate(),
++        }, sidecar_path(ckpt, trainer.global_rank))
++        if dist.is_available() and dist.is_initialized():
++            trainer.strategy.barrier()
++        self._saving_resume = True
++        try:
++            trainer.save_checkpoint(ckpt)  # all ranks call; rank 0 writes; fires on_save_checkpoint (midphase payload)
++        finally:
++            self._saving_resume = False
++        if dist.is_available() and dist.is_initialized():
++            trainer.strategy.barrier()
++        if trainer.is_global_zero:
++            with open(os.path.join(ckpt_dir, "RESUME.json"), "w") as f:
++                json.dump({"ckpt": ckpt, "global_step": gs, "a": float(self.a),
++                           "rebuild_next": bool(getattr(self, "_rebuild_buffer_next_phase", False))}, f)
++            print(f"[DTMDeadline] saved mid-phase resume {ckpt} at global_step {gs} (a={self.a:.4f}); stopping chunk",
++                  flush=True)
++
++
++class DTMDeadline(Callback):
++    """Decide, right after each optimizer step, whether the chunk must stop before its Slurm time limit; the module then
++    writes the resume checkpoint at the end of its own on_train_batch_end (fix 2). The estimate covers the buffer work due
++    before the next decision point (fix 3). Test hooks: DTM_FAKE_DEADLINE_S (pretend the job ends that many seconds after
++    training starts) and DTM_TEST_STOP_STEP (stop after that global step)."""
++
++    def __init__(self, checkpoint_dir, margin_s=240.0, save_s=180.0):
++        self.dir = checkpoint_dir
++        self.margin_s = float(margin_s)
++        self.save_s = float(save_s)
++        self.deadline = _slurm_deadline_epoch()
++        if os.environ.get("SLURM_JOB_ID") and self.deadline is None:
++            # audit V4 F6: inside a Slurm job a missing end time would disable every deadline save; each chunk would then be
++            # killed at its time limit with nothing saved and the array would loop on the same resume point.
++            raise RuntimeError("[DTMDeadline] SLURM_JOB_ID is set but the job's EndTime could not be read (scontrol); refusing "
++                               "to train without a deadline")
++        self.test_stop_step = int(os.environ.get("DTM_TEST_STOP_STEP", "0")) or None
++        self.build_est = float(os.environ.get("DTM_BUILD_S_EST", "0"))
++        self.refresh_est = float(os.environ.get("DTM_REFRESH_S_EST", "0"))
++        self.step_est = float(os.environ.get("DTM_STEP_S_EST", "0"))
++        self._t_last = None
++        self._buf_last = 0.0
++        self._step_times = []
++
++    def on_train_start(self, trainer, pl_module):
++        self._t_last = time.time()
++        self._buf_last = float(getattr(pl_module, "buffer_seconds_total", 0.0))
++        fake = os.environ.get("DTM_FAKE_DEADLINE_S")
++        if fake is not None:
++            self.deadline = self._t_last + float(fake)
++        if trainer.is_global_zero:
++            left = None if self.deadline is None else round((self.deadline - time.time()) / 60, 1)
++            print(f"[DTMDeadline] job time left {left} min; margin {self.margin_s:.0f}s, assumed save {self.save_s:.0f}s; "
++                  f"estimates build {self.build_est:.0f}s refresh {self.refresh_est:.0f}s step {self.step_est:.0f}s; "
++                  f"test_stop_step={self.test_stop_step}", flush=True)
++
++    def _buffer_due(self, m, gs):
++        """(seconds of buffer work after THIS step before the save could run, seconds of buffer work before the NEXT
++        decision point) — mirrors the schedule in upstream on_train_batch_end / on_train_batch_start."""
++        P, R = int(m.steps_per_h), int(m.hparams.tm.buffer_refresh_steps)
++        b = max(float(m.buffer_seconds.get("build") or 0.0), self.build_est)
++        r = max(float(m.buffer_seconds.get("refresh") or 0.0), self.refresh_est)
++        k = gs - int(m._start_step)
++        refresh_now = r if (k % P != 0 and k % R == 0) else 0.0
++        build_next = b if k % P == 0 else 0.0
++        refresh_next = r if ((k + 1) % P != 0 and (k + 1) % R == 0) else 0.0
++        return refresh_now, build_next + refresh_next
++
++    def on_train_batch_end(self, trainer, pl_module, outputs, batch, batch_idx):
++        accum = int(pl_module.hparams.tm.grad_accum_steps)
++        if (pl_module._grad_accum_counter % accum) != 0:   # act only right after an optimizer step
++            return
++        now = time.time()
++        buf_total = float(getattr(pl_module, "buffer_seconds_total", 0.0))
++        if self._t_last is not None:
++            self._step_times.append(max(0.0, (now - self._t_last) - (buf_total - self._buf_last)))
++            self._step_times = self._step_times[-10:]
++        self._t_last, self._buf_last = now, buf_total
++        gs = int(trainer.global_step)
++        # The run ends at this step anyway (max_steps reached, or upstream set should_stop at a >= a_end): no resume save, so
++        # train.py marks it COMPLETE instead of a later chunk resuming past the end of the schedule.
++        if float(pl_module.a) >= float(pl_module.a_end) or (int(trainer.max_steps) > 0 and gs >= int(trainer.max_steps)):
++            return
++        stop = self.test_stop_step is not None and gs >= self.test_stop_step
++        if self.deadline is not None:
++            est = 1.15 * max(self._step_times) if self._step_times else self.step_est
++            refresh_now, buffer_next = self._buffer_due(pl_module, gs)
++            if refresh_now + buffer_next + est + self.save_s + self.margin_s > self.deadline - now:
++                stop = True
++        stop = _all_reduce_bool(stop)
++        if stop:
++            pl_module._resume_request = (self.dir, gs)
+diff -ruN '--exclude=TREE.sha256' '--exclude=UPSTREAM.json' '--exclude=__pycache__' upstream/dtm/train.py repro/dtm/train.py
+--- upstream/dtm/train.py	2026-05-23 11:49:32.000000000 -0400
++++ repro/dtm/train.py	2026-10-09 03:37:00.083209594 -0400
+@@ -1,5 +1,6 @@
+ import json
+ import os
++import sys
+ 
+ import hydra
+ import pytorch_lightning as pl
+@@ -14,17 +15,53 @@
+ 
+ from .data_utils import get_countdown_questions, get_sudoku_questions, set_random_seed
+ from .lightning_module import DTMModule
++from .resumable import DTMResumableModule, DTMDeadline  # [BASELINE-REPRO] D10-RESUME: mid-phase resume (subclass; no edit to lightning_module)
++from .guards import DTMMemLog, DTMParamSyncGuard  # [BASELINE-REPRO] logging-only guards (D-GUARDS)
+ from .reward_func import countdown_reward_func, sudoku_reward_func
+ 
++# [BASELINE-REPRO] PACT task layer + PACT model loading (baselines/common). Deviations: ../../DEVIATIONS.md
++sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "common")))
++import tasklayer  # noqa: E402
++import model_load  # noqa: E402
++
++PREPARED_TASKS = ("gsm8k", "math", "countdown", "sudoku")  # [BASELINE-REPRO] tasks whose PACT rows/rewards are wired
++# [BASELINE-REPRO] D1-TASKLAYER (MATH): DTM ships no MATH reward code; its paper (arXiv 2604.18739v3 App. D.1, p.21) gives
++# correctness +1.0 (else -1.0) + format up to 0.375 -> maximum 1.375 [PROVISIONAL, like GSM8K's 2.5]. common/tasklayer.py
++# carries it (OFFICIAL_MAX["dtm"]["math"], since 2026-10-08); this guard only refuses a different value.
++assert tasklayer.OFFICIAL_MAX["dtm"].get("math") == 1.375, tasklayer.OFFICIAL_MAX["dtm"]
++
+ 
+ class _PickleSafeCheckpointIO(TorchCheckpointIO):
+     """Lightning's default loader passes weights_only=True; LoRA + custom state dict needs the full pickle."""
+ 
+     def load_checkpoint(self, path, map_location=None, weights_only=None):
+-        return super().load_checkpoint(path, map_location=map_location, weights_only=False)
++        # [BASELINE-REPRO] D11-CKPTIO: the pinned lightning 2.5.1 TorchCheckpointIO.load_checkpoint takes no `weights_only`,
++        # so upstream's call raised TypeError on EVERY resume (found by dtm/tests/cpu_e2e_resume.py, 2026-10-08). 2.5.1 already
++        # loads with weights_only=False (lightning_fabric.utilities.cloud_io._load default), which is upstream's intent.
++        try:
++            return super().load_checkpoint(path, map_location=map_location, weights_only=False)
++        except TypeError:
++            return super().load_checkpoint(path, map_location=map_location)
+ 
+ 
+ def _build_dataset(cfg: DictConfig):
++    # [BASELINE-REPRO] D1-TASKLAYER: PACT's rows (already in PACT's seed-333 order) and PACT's reward components x
++    # official-max factor replace the official data/rewards, shuffle(seed) and "last 500" split. GSM8K is the declared
++    # extension (DTM's code ships only countdown/sudoku). No online validation (PACT's pipeline evaluates checkpoints).
++    if cfg.dataset not in PREPARED_TASKS:
++        raise NotImplementedError(f"[BASELINE-REPRO] dataset {cfg.dataset!r} not prepared yet: {PREPARED_TASKS}")
++    # D1b-MATH768: a config may name its own row file (math_ext.yaml: train_rows: math_dtm768 = PACT's MATH rows minus the
++    # 39 prompts > 768 tokens, user 2026-10-09); the reward is still the task's (cfg.dataset).
++    rows_name = cfg.get("train_rows") or cfg.dataset
++    train_set, data_meta = tasklayer.load_train_rows(rows_name)
++    reward_funcs, factor = tasklayer.reward_functions(cfg.dataset, "dtm", none_to_nan=True)
++    if rank_zero_only.rank == 0:
++        print(f"[BASELINE-REPRO] PACT rows ({rows_name}): {data_meta['num_rows']} (jsonl sha256 {data_meta['jsonl_sha256']}); "
++              f"rewards: {tasklayer.describe(cfg.dataset, 'dtm')}", flush=True)
++    if abs(factor * tasklayer.PACT_MAX[cfg.dataset] - float(cfg.max_rwd)) > 1e-9:
++        raise ValueError(f"max_rwd {cfg.max_rwd} != rescaled PACT max {factor * tasklayer.PACT_MAX[cfg.dataset]}")
++    return train_set, [], reward_funcs
++    # [BASELINE-REPRO] official branches below are unreachable (kept for the audit diff)
+     if cfg.dataset == "countdown":
+         train_set = get_countdown_questions("train")
+         cur_path = os.path.dirname(os.path.abspath(__file__))
+@@ -44,6 +81,23 @@
+     return train_set, validation_set, reward_funcs
+ 
+ 
++def _assert_no_prompt_truncation(cfg, train_set, tokenizer):
++    """[BASELINE-REPRO] D-PROMPTLEN: DTM right-truncates prompts at max_prompt_length without a warning
++    (lightning_module._prepare_prompts: truncation=True). Tokenize every training row exactly as _prepare_prompts does and
++    refuse to train if any row is longer, so no prompt is ever cut."""
++    lens = []
++    for sp in train_set["prompt"]:
++        text = sp if isinstance(sp, str) else tokenizer.apply_chat_template(sp, tokenize=False, add_generation_prompt=True)
++        lens.append(len(tokenizer(text, add_special_tokens=False)["input_ids"]))
++    longest, limit = max(lens), int(cfg.max_prompt_length)
++    if rank_zero_only.rank == 0:
++        print(f"[BASELINE-REPRO] prompt tokens: max {longest}, mean {sum(lens) / len(lens):.1f}, max_prompt_length {limit} "
++              f"(every prompt is left-padded to it; mean pad {limit - sum(lens) / len(lens):.1f})", flush=True)
++    if longest > limit:
++        raise ValueError(f"[BASELINE-REPRO] {sum(l > limit for l in lens)} prompts exceed max_prompt_length {limit} "
++                         f"(longest {longest}); DTM would truncate them")
++
++
+ def train(cfg: DictConfig):
+     set_random_seed(cfg.seed)
+ 
+@@ -67,24 +121,25 @@
+     local_rank = int(os.environ.get("LOCAL_RANK", os.environ.get("SLURM_LOCALID", 0)))
+     torch.cuda.set_device(local_rank)
+ 
+-    bnb_config = BitsAndBytesConfig(
+-        load_in_4bit=True,
+-        bnb_4bit_use_double_quant=True,
+-        bnb_4bit_quant_type="nf4",
+-        bnb_4bit_compute_dtype=torch.bfloat16,
+-    )
+-    base_model = AutoModel.from_pretrained(
+-        cfg.base_model_path,
+-        trust_remote_code=True,
+-        torch_dtype=torch.bfloat16,
+-        quantization_config=bnb_config,
+-        device_map={"": torch.cuda.current_device()},
+-    )
+-    tokenizer = AutoTokenizer.from_pretrained(cfg.base_model_path, trust_remote_code=True)
++    # [BASELINE-REPRO] D2-BF16: official 4-bit NF4 removed; pinned LLaDA-8B-Instruct snapshot in bf16, no quantization,
++    # placed on the local device exactly as the official call (device_map={"": current_device}).
++    base_model, snapshot = model_load.load_llada_bf16(device_map={"": torch.cuda.current_device()})
++    tokenizer = AutoTokenizer.from_pretrained(snapshot, trust_remote_code=True)
+     tokenizer.pad_token = tokenizer.eos_token
+     base_model.config.use_cache = False
+-
+-    model = DTMModule(
++    _assert_no_prompt_truncation(cfg, train_set, tokenizer)
++    # [BASELINE-REPRO] D9-ACTCKPT: LLaDA whole_layer activation checkpointing only where the memory probe needs it (configs
++    # set BASELINE_ACT_CKPT from PROBE_VERDICT). DTM's own forward (_llada_hidden_no_logits) honours the model's strategy.
++    if os.environ.get("BASELINE_ACT_CKPT"):
++        if os.environ["BASELINE_ACT_CKPT"] != "whole_layer":
++            raise ValueError(f"BASELINE_ACT_CKPT must be 'whole_layer', got {os.environ['BASELINE_ACT_CKPT']!r}")
++        base_model.model.set_activation_checkpointing(os.environ["BASELINE_ACT_CKPT"])
++        if rank_zero_only.rank == 0:
++            print(f"[BASELINE-REPRO] activation checkpointing: {os.environ['BASELINE_ACT_CKPT']}", flush=True)
++
++    # [BASELINE-REPRO] D10-RESUME: DTMResumableModule subclasses DTMModule and adds ONLY mid-phase checkpoint/resume
++    # plumbing (no training-math override), so a run can be chunked into <=2 h Slurm jobs. lightning_module.py is untouched.
++    model = DTMResumableModule(
+         base_model=base_model,
+         tokenizer=tokenizer,
+         train_set=train_set,
+@@ -92,6 +147,17 @@
+         reward_funcs=reward_funcs,
+         **cfg,
+     )
++    # [BASELINE-REPRO] D8-TEACHER-DTYPE: upstream loads an NF4 base, whose uint8 weights leave PEFT's add_adapter("teacher")
++    # in float32 (the student is float32 via get_peft_model's adapter autocast). On our bf16 base add_adapter casts the
++    # teacher to bf16; restore upstream's float32 teacher so rollouts and EMA syncs see the same adapter precision.
++    n_cast = 0
++    for pname, param in model.model.named_parameters():
++        if ".teacher" in pname and param.dtype != torch.float32:
++            param.data = param.data.to(torch.float32)
++            n_cast += 1
++    if rank_zero_only.rank == 0:
++        dt = sorted({str(q.dtype) for n_, q in model.model.named_parameters() if ".student" in n_ or ".teacher" in n_})
++        print(f"[BASELINE-REPRO] teacher adapter params cast to float32: {n_cast}; adapter dtypes now {dt}", flush=True)
+ 
+     checkpoint_callback = ModelCheckpoint(
+         save_last=True,
+@@ -114,15 +180,22 @@
+         enable_checkpointing=True,
+         default_root_dir=cfg.checkpoint_dir,
+         enable_progress_bar=False,
+-        max_steps=-1,
++        max_steps=int(cfg.get("max_steps_cap", -1)),  # [BASELINE-REPRO] D6-CAP: official -1 (stop at a_end); cap for smoke/budget
+         max_epochs=10**12,
+         plugins=[_PickleSafeCheckpointIO()],
+-        callbacks=[checkpoint_callback],
++        # [BASELINE-REPRO] D10-RESUME: DTMDeadline saves a mid-phase resume checkpoint and stops the chunk before the Slurm
++        # deadline (or after DTM_TEST_STOP_STEP), at an optimizer-step boundary. ModelCheckpoint keeps the eval-only cadence.
++        callbacks=[checkpoint_callback, DTMDeadline(cfg.checkpoint_dir), DTMParamSyncGuard(), DTMMemLog()],
+         logger=wandb_logger,
+     )
+ 
++    # [BASELINE-REPRO] D12-RNG: the dummy loader yields one batch per "epoch", so Lightning creates a new iterator before every
++    # micro-step, and each iterator draws its base seed from the GLOBAL torch RNG (the stream DTM's interpolant, Gumbel noise
++    # and torch.randint use). A resumed run creates its first iterator before on_train_start restores the saved RNG, so the
++    # stream was shifted by one draw after every resume (found by dtm/tests/cpu_e2e_resume.py). A dedicated generator keeps
++    # the iterator off the global stream; the training randomness is unchanged in kind, and a resume continues it exactly.
+     dummy_loader = torch.utils.data.DataLoader(
+-        torch.utils.data.TensorDataset(torch.zeros(1)), batch_size=1
++        torch.utils.data.TensorDataset(torch.zeros(1)), batch_size=1, generator=torch.Generator()
+     )
+     resume_path = cfg.get("resume_path") or None
+     if resume_path:
+@@ -130,6 +203,35 @@
+     else:
+         trainer.fit(model, train_dataloaders=dummy_loader)
+ 
++    _export_and_mark(cfg, trainer, model)
++
++
++def _export_and_mark(cfg, trainer, model):
++    """[BASELINE-REPRO] D7-EXPORT + D10-RESUME, only for a FINISHED run (max_steps_cap reached, or a_end reached as upstream
++    ends it), never after a deadline stop (audit V4 F1: a per-chunk export became an off-grid checkpoint-<step> that the
++    eval chain scored): rank 0 writes the student adapter as a plain PEFT directory that PACT's eval.py loads
++    (adapter_model.safetensors + adapter_config.json; read-only on the weights) and ckpts/COMPLETE.json, which tells the
++    chunked launcher the run is done."""
++    if not trainer.is_global_zero or model.stopped_for_resume:
++        return
++    export_dir = cfg.get("export_adapter_dir")
++    if export_dir:
++        os.makedirs(export_dir, exist_ok=True)
++        model.model.save_pretrained(export_dir, selected_adapters=["student"])
++        sub = os.path.join(export_dir, "student")
++        if os.path.isdir(sub):  # PEFT writes non-default adapters into a subfolder
++            for fn in os.listdir(sub):
++                os.replace(os.path.join(sub, fn), os.path.join(export_dir, fn))
++            os.rmdir(sub)
++        with open(os.path.join(export_dir, "DTM_EXPORT.json"), "w") as f:
++            json.dump({"global_step": int(trainer.global_step), "a": float(model.a), "h": float(model.h),
++                       "adapter": "student"}, f)
++        print(f"[BASELINE-REPRO] exported student adapter to {export_dir} at global_step {trainer.global_step}", flush=True)
++    with open(os.path.join(cfg.checkpoint_dir, "COMPLETE.json"), "w") as f:
++        json.dump({"global_step": int(trainer.global_step), "a": float(model.a), "a_end": float(model.a_end),
++                   "max_steps_cap": int(cfg.get("max_steps_cap", -1))}, f)
++    print(f"[BASELINE-REPRO] run complete at global_step {trainer.global_step} (a={model.a})", flush=True)
++
+ 
+ @hydra.main(config_path="../configs", config_name="countdown", version_base=None)
+ def main(cfg: DictConfig):

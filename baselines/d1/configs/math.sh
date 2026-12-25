@@ -1,0 +1,29 @@
+# d1 (diffu-GRPO, RL-only on LLaDA-8B-Instruct) — MATH run definition (sourced by baselines/run_baseline.sh).
+# OFFICIAL_ARGS reproduce, flag for flag, diffu-grpo/slurm_scripts/math_base.sbatch @faf85d6d
+# (srun accelerate launch --config_file ./accelerate_a100.yaml ../diffu_grpo_train.py --config ./train.yaml ...).
+# Its --model_path/--run_name/--output_dir are replaced by the launcher; everything else is kept verbatim.
+# REPRO_ARGS are the declared deviations (DEVIATIONS.md): seed, budget (900 rollout rounds), checkpoint cadence, prompt length.
+# Warmup: NOT pinned (same rule as SPG/wd1/DMPO, user 2026-09-14): the official warmup_ratio 0.0001 applies to this run's own max_steps.
+METHOD=d1
+TASK=math
+STACK=d1                                        # Python stack: baselines/requirements-d1.txt (activate it before run_baseline.sh)
+ENTRY=diffu-grpo/diffu_grpo_train.py            # relative to repro/
+ACCEL_CONFIG=diffu-grpo/slurm_scripts/accelerate_a100.yaml
+OFFICIAL_GPUS=8                                  # sbatch: --nodes=1 --gres=gpu:8
+MU=12                                           # NUM_ITER=12 (--num_iterations, inner updates per rollout round)
+ROUNDS=900                                       # same 900 rollout rounds as PACT/AGRPO
+EVAL_CONFIG=eval_instruct_math500.yaml
+EVAL_TAG=math500
+ACT_CKPT=whole_layer                                        # D9: probe verdict
+OFFICIAL_ARGS=(
+  --config diffu-grpo/slurm_scripts/train.yaml
+  --num_iterations 12
+  --dataset math
+)
+REPRO_ARGS=(
+  --load_in_4bit false                          # informational: 4-bit is hard-coded in the entry script and removed there (D2)
+  --seed 333                                    # official 42 (train.yaml)
+  --max_steps $((ROUNDS * MU))                  # 10800 optimizer steps = 900 rounds (official: num_train_epochs 10; paper App. D.1 trains 6600 steps)
+  --save_steps $((25 * MU))                     # every 25 rounds = 300 steps (official save_steps 100)
+  --max_prompt_length 1927                    # official 200 would left-truncate PACT's MATH prompts (max 1927 tokens)
+)

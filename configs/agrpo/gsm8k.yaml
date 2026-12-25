@@ -1,0 +1,64 @@
+# AGRPO baseline (vendored official code), GSM8K: the AGRPO repo's released recipe (384 tokens, block 12, random unmasking, LoRA 64/64).
+# Generated from the research config by mechanical packaging (comments stripped, dofb_* -> pact_* keys,
+# run_name/output_dir neutralised); tools/verify_against_source.py checks every other key/value is unchanged.
+model_name_or_path: GSAI-ML/LLaDA-8B-Instruct
+trust_remote_code: true
+dtype: bfloat16
+attn_implementation: sdpa
+load_in_4bit: false
+use_peft: true
+lora_r: 64
+lora_target_modules: ["q_proj", "k_proj", "v_proj", "attn_out", "ff_proj", "up_proj", "ff_out"]
+lora_alpha: 64
+lora_dropout: 0
+lora_task_type: CAUSAL_LM
+seed: 333
+bf16: true
+gradient_checkpointing: false
+activation_checkpointing_strategy: null
+adam_beta1: 0.9
+adam_beta2: 0.99
+weight_decay: 0.01
+max_grad_norm: 1.0
+learning_rate: 5e-6
+lr_scheduler_type: cosine
+warmup_ratio: 0.01
+dataset: gsm_train
+num_train_epochs: 5
+max_steps: 900
+shuffle_dataset: true
+remove_unused_columns: false
+per_device_train_batch_size: 8
+gradient_accumulation_steps: 1
+resume_from_checkpoint: false
+run_name: agrpo-gsm8k
+output_dir: outputs/agrpo-gsm8k   # scripts/train.sh overrides with OUTPUT_DIR
+save_strategy: steps
+save_steps: 25
+save_total_limit: 100
+keep_ckpt_every: 25
+keep_ckpt_from: 350
+deadline_checkpoint: true
+deadline_margin_s: 120
+fast_paths: true
+ddp_find_unused_parameters: false
+logging_steps: 1
+report_to: wandb
+log_completions: true
+num_completions_to_print: 0
+log_unique_prompts: true
+temperature: 0.6
+top_p: 0.99
+top_k: 150
+max_completion_length: 384
+block_length: 12
+sampling_steps: 128
+unmasking: random
+beta: 0.0
+epsilon: 0.2
+num_generations: 8
+steps_per_generation: 1
+num_iterations: 1
+mc_samples: 24
+low_discrepancy: true
+importance_sampling: entropy

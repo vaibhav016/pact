@@ -1,0 +1,306 @@
+diff -ruN '--exclude=TREE.sha256' '--exclude=UPSTREAM.json' '--exclude=__pycache__' d1/upstream/diffu-grpo/rspo_config.py rspo/repro/diffu-grpo/rspo_config.py
+--- d1/upstream/diffu-grpo/rspo_config.py	1969-12-31 19:00:00.000000000 -0500
++++ rspo/repro/diffu-grpo/rspo_config.py	2026-10-08 22:56:35.625678112 -0400
+@@ -0,0 +1,17 @@
++# [BASELINE-REPRO] RSPO (Yu et al., arXiv:2605.10218 v1) built from the paper on d1's TRL stack. New file; see ../../SPEC.md.
++from dataclasses import dataclass, field
++
++from diffu_grpo_config import DiffuGRPOConfig
++
++
++@dataclass
++class RSPOConfig(DiffuGRPOConfig):
++    rspo_lambda: float = field(default=0.01, metadata={"help": "feedback coefficient lambda (paper §5.1, App. F: 0.01)"})
++    rspo_K: int = field(default=2, metadata={"help": "ELBO Monte Carlo mask sets per completion (App. G: K=2)"})
++    rspo_t_eps: float = field(
++        default=1e-3,
++        metadata={"help": "mask time t ~ U(0,1) mapped to (1-eps)t+eps, as wd1's forward_process_completion (SPEC R2)"},
++    )
++    rspo_max_resample: int = field(
++        default=100, metadata={"help": "B.1: masks with no completion token are resampled (at most this many times)"}
++    )
+diff -ruN '--exclude=TREE.sha256' '--exclude=UPSTREAM.json' '--exclude=__pycache__' d1/upstream/diffu-grpo/rspo_tasklayer.py rspo/repro/diffu-grpo/rspo_tasklayer.py
+--- d1/upstream/diffu-grpo/rspo_tasklayer.py	1969-12-31 19:00:00.000000000 -0500
++++ rspo/repro/diffu-grpo/rspo_tasklayer.py	2026-10-09 00:30:29.663365172 -0400
+@@ -0,0 +1,14 @@
++# [BASELINE-REPRO] RSPO reward scale (USER 2026-10-09): every task's reward normalised to [0, 1], factor = 1 / PACT_MAX, so
++# lambda = 0.01 acts on the scale the paper plots (Fig. 2/4 axes <= 1). Registers a reward family "rspo" in
++# baselines/common/tasklayer.py's OFFICIAL_MAX at runtime (that file is not edited); everything else of the task layer is
++# used unchanged.
++FAMILY = "rspo"
++
++
++def register(tasklayer):
++    tasklayer.OFFICIAL_MAX.setdefault(FAMILY, {t: 1.0 for t in tasklayer.PACT_MAX})
++    for t, m in tasklayer.PACT_MAX.items():
++        f = tasklayer.reward_factor(t, FAMILY)
++        if abs(f * m - 1.0) > 1e-12:
++            raise RuntimeError(f"[rspo_tasklayer] {t}: factor {f} x PACT max {m} != 1")
++    return FAMILY
+diff -ruN '--exclude=TREE.sha256' '--exclude=UPSTREAM.json' '--exclude=__pycache__' d1/upstream/diffu-grpo/rspo_train.py rspo/repro/diffu-grpo/rspo_train.py
+--- d1/upstream/diffu-grpo/rspo_train.py	1969-12-31 19:00:00.000000000 -0500
++++ rspo/repro/diffu-grpo/rspo_train.py	2026-10-09 00:30:29.679414340 -0400
+@@ -0,0 +1,125 @@
++# [BASELINE-REPRO] RSPO entry: a copy of d1's diffu_grpo_train.py with the BASELINE-REPRO task-layer / bf16 / guard wiring
++# of baselines/d1/repro (identical lines), and the RSPO trainer + config in place of DiffuGRPOTrainer/DiffuGRPOConfig.
++import os
++import sys
++import torch
++import wandb
++from transformers import AutoTokenizer, AutoModel, BitsAndBytesConfig
++from trl import TrlParser, ModelConfig
++from peft import LoraConfig
++import warnings
++
++# Custom imports
++from diffu_grpo_trainer import DiffuGRPOTrainer
++from diffu_grpo_config import DiffuGRPOConfig
++from rspo_trainer import RSPOTrainer  # [BASELINE-REPRO] RSPO, built from the paper (../../SPEC.md)
++from rspo_config import RSPOConfig
++from reward_func import (
++    xmlcount_reward_func,
++    soft_format_reward_func,
++    strict_format_reward_func,
++    int_reward_func,
++    correctness_reward_func,
++    countdown_reward_func,
++    correctness_reward_func_math,
++    sudoku_reward_func,
++    boxed_and_answer_tags_format_reward,
++    reward_len,
++    coding_reward_func,
++)
++from data_utils import (
++    get_gsm8k_questions,
++    get_countdown_questions,
++    get_sudoku_questions,
++    set_random_seed,
++    get_math_questions,
++    get_code_questions,
++)
++
++
++# [BASELINE-REPRO] PACT task layer, PACT model loading, runtime guards (baselines/common). Deviations: ../../DEVIATIONS.md
++sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "common")))
++import tasklayer  # noqa: E402
++import model_load  # noqa: E402
++from callbacks_hf import ParamSyncGuard, RoundGuard, RoundAlignedDeadline, SamplerEpochReplay  # noqa: E402
++
++PREPARED_TASKS = ("gsm8k", "math", "countdown", "sudoku")  # [BASELINE-REPRO] tasks whose PACT rows/rewards are wired and audited
++# [BASELINE-REPRO] official --dataset value -> PACT task (d1's "code" task has no PACT counterpart and is refused)
++TASK_OF = {"gsm8k": "gsm8k", "math": "math", "countdown": "countdown", "sudoku": "sudoku"}
++
++
++def main(grpo_config, model_config):
++
++    # Set seed for reproducibility
++    set_random_seed(grpo_config.seed)
++
++    # [BASELINE-REPRO] D1-TASKLAYER: the official dataset/reward selection, shuffle(seed) and "last 500" split are replaced
++    # by PACT's rows (already in PACT's seed-333 order) and PACT's reward components x official-max factor.
++    task = TASK_OF.get(grpo_config.dataset)
++    if task not in PREPARED_TASKS:
++        raise NotImplementedError(f"[BASELINE-REPRO] dataset {grpo_config.dataset!r} not prepared yet: {PREPARED_TASKS}")
++    train_set, data_meta = tasklayer.load_train_rows(task)
++    import rspo_tasklayer  # [BASELINE-REPRO] USER 2026-10-09: rewards normalised to [0, 1] (factor 1 / PACT_MAX)
++    family = rspo_tasklayer.register(tasklayer)
++    reward_functions, reward_factor = tasklayer.reward_functions(task, family)
++    if int(os.environ.get("RANK", "0")) == 0:
++        print(f"[BASELINE-REPRO] PACT rows: {data_meta['num_rows']} (jsonl sha256 {data_meta['jsonl_sha256']}); "
++              f"rewards: {tasklayer.describe(task, family)}", flush=True)
++
++    # Set up device
++    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
++
++    # [BASELINE-REPRO] D2-BF16: official 4-bit NF4 BitsAndBytesConfig removed; the pinned LLaDA-8B-Instruct snapshot is loaded
++    # exactly as PACT loads it (bf16, no quantization), then moved to the device as in the official script.
++    model, snapshot = model_load.load_llada_bf16()
++    model = model.to(device)
++
++    tokenizer = AutoTokenizer.from_pretrained(snapshot, trust_remote_code=True)
++    tokenizer.pad_token = tokenizer.eos_token
++    model.config.use_cache = False
++
++    # [BASELINE-REPRO] D9-ACTCKPT (user 2026-09-14: only where a memory test shows the official batch does not fit in bf16):
++    # LLaDA's own activation checkpointing, exactly as PACT enables it (agrpo/train.py: model.model.set_activation_checkpointing).
++    # Recomputes activations in backward; same arithmetic, lower memory, slower. Off unless BASELINE_ACT_CKPT is set.
++    if os.environ.get("BASELINE_ACT_CKPT"):
++        if os.environ["BASELINE_ACT_CKPT"] != "whole_layer":  # LLaDA compares enum values: a typo would silently mean off
++            raise ValueError(f"BASELINE_ACT_CKPT must be 'whole_layer', got {os.environ['BASELINE_ACT_CKPT']!r}")
++        model.model.set_activation_checkpointing(os.environ["BASELINE_ACT_CKPT"])
++        if int(os.environ.get("RANK", "0")) == 0:
++            print(f"[BASELINE-REPRO] activation checkpointing: {os.environ['BASELINE_ACT_CKPT']}", flush=True)
++
++    # Configure LoRA for parameter-efficient fine-tuning
++    peft_config = LoraConfig(
++        r=model_config.lora_r,
++        lora_alpha=model_config.lora_alpha,
++        target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "up_proj", "down_proj", "gate_proj"],
++        task_type="CAUSAL_LM",
++        lora_dropout=model_config.lora_dropout,
++    )
++    # [BASELINE-REPRO] D3-GUARDS: logging/assertion callbacks (no effect on the update); D4: round-aligned deadline save and
++    # the sampler's per-epoch permutation replay across resumes (infra, see callbacks_hf.py).
++    callbacks = [ParamSyncGuard(), RoundGuard(mu=grpo_config.num_iterations),
++                 RoundAlignedDeadline(mu=grpo_config.num_iterations), SamplerEpochReplay()]
++    # Initialize and run trainer
++    trainer = RSPOTrainer(  # [BASELINE-REPRO] RSPO objective (d1's DiffuGRPOTrainer subclassed)
++        args=grpo_config,
++        model=model,
++        peft_config=peft_config,
++        reward_funcs=reward_functions,
++        train_dataset=train_set,
++        callbacks=callbacks,
++    )
++
++    if grpo_config.save_steps % grpo_config.num_iterations != 0:
++        warnings.warn(
++            f"save_steps ({grpo_config.save_steps}) is not divisible by num_iterations ({grpo_config.num_iterations}). If resuming training from a checkpoint, you might need to manually specify the checkpoint where the training step is divisible by {grpo_config.num_iterations}."
++        )
++
++    # [BASELINE-REPRO] D4-RESUME: ≤2 h Slurm chunks resume from the newest round-aligned checkpoint (set by the launcher).
++    trainer.train(resume_from_checkpoint=os.environ.get("BASELINE_RESUME_FROM") or None)
++
++
++if __name__ == "__main__":
++    parser = TrlParser((RSPOConfig, ModelConfig))
++    grpo_config, model_config = parser.parse_args_and_config()
++    main(grpo_config=grpo_config, model_config=model_config)
+diff -ruN '--exclude=TREE.sha256' '--exclude=UPSTREAM.json' '--exclude=__pycache__' d1/upstream/diffu-grpo/rspo_trainer.py rspo/repro/diffu-grpo/rspo_trainer.py
+--- d1/upstream/diffu-grpo/rspo_trainer.py	1969-12-31 19:00:00.000000000 -0500
++++ rspo/repro/diffu-grpo/rspo_trainer.py	2026-10-09 00:30:49.457375701 -0400
+@@ -0,0 +1,134 @@
++# [BASELINE-REPRO] RSPO (Yu et al., arXiv:2605.10218 v1) built from the paper on d1's TRL stack. New file; see ../../SPEC.md.
++# Inherited unchanged from d1's DiffuGRPOTrainer: generate (rollout sampler), reward computation, advantages r - group mean
++# (= RSPO's unscaled advantage s_q = 1, App. F), _prepare_inputs. Overridden: compute_loss (Eq. 3.3 with the B.1 estimator).
++import torch
++import torch.nn.functional as F
++
++from diffu_grpo_trainer import DiffuGRPOTrainer
++
++
++def sample_rspo_masks(completion_mask, K, t_eps, generator, max_resample=100):
++    """B.1 mask sets for every completion. completion_mask [B, L] (1 up to and including the first EOS).
++    Returns is_mask [K, B, L] bool: within the completion, token masked w.p. t, t = (1 - eps) u + eps, u ~ U(0,1) per (k, i);
++    a draw with no masked completion token is resampled (B.1, p. 15). Positions after the completion (post-EOS) are always
++    masked and never scored (SPEC R4). Prompt tokens are never masked (SPEC R3)."""
++    cm = completion_mask.bool().cpu()
++    B, L = cm.shape
++    out = torch.zeros(K, B, L, dtype=torch.bool)
++    for k in range(K):
++        for i in range(B):
++            if not cm[i].any():
++                raise RuntimeError("completion with no tokens")
++            for _ in range(max_resample):
++                t = (1 - t_eps) * torch.rand((), generator=generator).item() + t_eps
++                m = (torch.rand(L, generator=generator) < t) & cm[i]
++                if m.any():
++                    break
++            else:
++                raise RuntimeError(f"no masked completion token after {max_resample} resamples")
++            out[k, i] = m | ~cm[i]
++    return out
++
++
++def rspo_delta(lp_theta, lp_ref, scored):
++    """Eq. 3.2 with the B.1 estimator: delta_i = (E_theta - E_ref) / L_c
++       = (1/K) sum_k mean_{t in M_ik ∩ o_i} [log p_theta(x_t | .) - log p_ref(x_t | .)].
++    lp_* [K, B, L] log-probabilities of the clean tokens; scored [K, B, L] bool = masked completion positions."""
++    s = scored.to(lp_theta.dtype)
++    per_k = ((lp_theta - lp_ref) * s).sum(-1) / s.sum(-1)
++    return per_k.mean(0)
++
++
++def rspo_loss(delta, adv, lam):
++    """Eq. 3.3: delta_hat = delta - sg(mean_B delta), w = A - lambda sg(delta_hat), loss = -(1/N) sum w delta_hat."""
++    delta_hat = delta - delta.mean().detach()
++    w = adv - lam * delta_hat.detach()
++    loss = -(w * delta_hat).mean()
++    return loss, delta_hat, w
++
++
++def assert_no_prompt_truncation(trainer, inputs):
++    """[BASELINE-REPRO] d1 left-slices prompt_ids to max_prompt_length (diffu_grpo_trainer.py:399-401) silently; tokenize the
++    prompts exactly as the parent does (l. 386-395) and refuse to train on a prompt that would be cut."""
++    from trl.data_utils import maybe_apply_chat_template
++    if trainer.max_prompt_length is None:
++        return
++    texts = [maybe_apply_chat_template(ex, trainer.processing_class)["prompt"] for ex in inputs]
++    lens = [len(x) for x in trainer.processing_class(text=texts, add_special_tokens=False)["input_ids"]]
++    if max(lens) > trainer.max_prompt_length:
++        raise RuntimeError(f"prompt of {max(lens)} tokens > max_prompt_length {trainer.max_prompt_length}: it would be truncated")
++
++
++class RSPOTrainer(DiffuGRPOTrainer):
++    def __init__(self, *a, **kw):
++        super().__init__(*a, **kw)
++        args = self.args
++        # USER 2026-10-08: mu = 1 (Algorithm 1 samples fresh completions every step)
++        if self.num_iterations != 1:
++            raise ValueError(f"[RSPO] num_iterations must be 1 (user decision 2026-10-08), got {self.num_iterations}")
++        if self.beta != 0.0:
++            raise ValueError("[RSPO] beta must be 0 (no KL term in Eq. 3.3)")
++        # Lemma 1 / footnote 1: the loss micro-batch must be a union of complete prompt groups (TRL's RepeatRandomSampler
++        # gives each rank consecutive runs of G copies).
++        # USER 2026-10-09 (audit P N4): per_device == G, so a micro-batch is exactly one prompt group -> no left padding (the
++        # model is called without an attention mask) and micro-batch centering = group centering.
++        if args.per_device_train_batch_size != self.num_generations:
++            raise ValueError(f"[RSPO] per_device_train_batch_size {args.per_device_train_batch_size} must equal "
++                             f"num_generations {self.num_generations} (micro-batch = one complete prompt group)")
++
++    def _generate_and_score_completions(self, inputs):
++        assert_no_prompt_truncation(self, inputs)  # USER 2026-10-09 (audit R N4)
++        return super()._generate_and_score_completions(inputs)
++
++    def _mask_generator(self):
++        s = (int(self.args.seed) * 1_000_003 + int(self.state.global_step) * 10_007
++             + int(self.accelerator.process_index) * 101
++             + int(self._step) % int(self.args.gradient_accumulation_steps)) % (2**63 - 1)  # resume-invariant (TRL resets _step)
++        return torch.Generator().manual_seed(s)
++
++    @staticmethod
++    def _clean_token_logps(model, noisy, targets, prompt_len):
++        logits = model(noisy).logits[:, prompt_len:, :].float()
++        return torch.gather(F.log_softmax(logits, dim=-1), -1, targets.unsqueeze(-1)).squeeze(-1)
++
++    def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
++        if return_outputs:
++            raise ValueError("The RSPOTrainer does not support returning outputs")
++        args = self.args
++        prompt_ids, completion_ids = inputs["prompt_ids"], inputs["completion_ids"]
++        completion_mask, adv = inputs["completion_mask"], inputs["advantages"]
++        input_ids = torch.cat([prompt_ids, completion_ids], dim=1)
++        B, P = prompt_ids.shape
++        L = completion_ids.size(1)
++        K = args.rspo_K
++
++        is_mask = sample_rspo_masks(completion_mask, K, args.rspo_t_eps, self._mask_generator(),
++                                    args.rspo_max_resample).to(input_ids.device)
++        noisy = input_ids.unsqueeze(0).repeat(K, 1, 1)
++        comp = noisy[:, :, P:]
++        comp[is_mask] = args.mask_id
++        noisy[:, :, P:] = comp
++        noisy = noisy.view(K * B, P + L)
++        targets = completion_ids.unsqueeze(0).expand(K, B, L).reshape(K * B, L)
++
++        # reference = the base model (adapter disabled), same masks (B.1 / App. F coupling), no gradient
++        with torch.no_grad(), self.accelerator.unwrap_model(self.model).disable_adapter():
++            lp_ref = self._clean_token_logps(self.model, noisy, targets, P).view(K, B, L)
++        lp_theta = self._clean_token_logps(model, noisy, targets, P).view(K, B, L)
++
++        scored = is_mask & completion_mask.bool().unsqueeze(0)
++        delta = rspo_delta(lp_theta, lp_ref, scored)
++        loss, delta_hat, w = rspo_loss(delta, adv.to(delta.dtype), args.rspo_lambda)
++
++        mode = "eval" if self.control.should_evaluate else "train"
++        g = self.accelerator.gather_for_metrics
++        d = delta.detach()
++        met = self._metrics[mode]
++        met["rspo/var_B_delta"].append(g(d.var(unbiased=False).reshape(1)).mean().item())
++        met["rspo/abs_batch_offset_raw"].append(g(d.mean().abs().reshape(1)).mean().item())
++        met["rspo/abs_batch_offset_centered"].append(g(delta_hat.detach().mean().abs().reshape(1)).mean().item())
++        met["rspo/mean_abs_w"].append(g(w.abs().mean().reshape(1)).mean().item())
++        met["rspo/frac_w_opposes_A"].append(g((w * adv < 0).float().mean().reshape(1)).mean().item())
++        frac = scored.float().sum(-1) / completion_mask.float().sum(-1).unsqueeze(0)
++        met["rspo/masked_frac"].append(g(frac.mean().reshape(1)).mean().item())
++        return loss
